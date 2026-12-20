@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -13,9 +14,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useStore } from "@/lib/store";
 import type { Booking } from "@/lib/types";
-import { getCustomerOverview, greetingForNow } from "@/lib/dashboard";
+import { greetingForNow } from "@/lib/dashboard";
 import { isAwaitingPayment, formatDate, formatMoney, relativeDay, daysUntil } from "@/lib/utils";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { EmptyState } from "@/components/dashboard/shared/States";
@@ -26,6 +26,7 @@ import {
   CustomerStatCard,
 } from "@/components/dashboard/customer/CustomerUi";
 import { CUSTOMER_STYLES } from "@/components/dashboard/shared/styles";
+import { authClient } from "@/lib/auth-client";
 
 const BREAKDOWN_COLORS: Record<string, string> = {
   pending: "#C77B58",
@@ -35,15 +36,57 @@ const BREAKDOWN_COLORS: Record<string, string> = {
 };
 
 export default function CustomerOverviewPage() {
-  const { state, currentUser } = useStore();
-  const userId = currentUser?.id ?? "";
-  const overview = getCustomerOverview(state, userId);
-  const { stats, bookings, awaitingPayment, upcoming } = overview;
-  const firstName = currentUser?.name.split(" ")[0] ?? "there";
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [overviewData, setOverviewData] = useState<any>(null);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const session = await authClient.getSession();
+        const token = (session?.data?.session as any)?.token || localStorage.getItem("better-auth.session_token");
+        const res = await fetch("http://localhost:5000/api/customer/overview", {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
+        });
+        if (!res.ok) {
+          throw new Error("Failed to fetch customer overview");
+        }
+        const json = await res.json();
+        setOverviewData(json);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <p className="text-sm text-[#7a7d74]">Loading your dashboard overview...</p>
+      </div>
+    );
+  }
+
+  if (error || !overviewData) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700">
+        <p className="font-semibold">Unable to load dashboard overview</p>
+        <p className="mt-1 text-sm">{error || "Please check your connection and try again."}</p>
+      </div>
+    );
+  }
+
+  const { stats, bookings, awaitingPayment, upcoming, currentUser, packages, managers, statusBreakdown } = overviewData;
+  const firstName = currentUser?.name?.split(" ")[0] ?? "there";
 
   const recentBookings = bookings.slice(0, 3);
-  const awaitingTotal = awaitingPayment.reduce((sum, booking) => sum + booking.totalAmount, 0);
-  const breakdownTotal = overview.statusBreakdown.reduce((sum, slice) => sum + slice.value, 0);
+  const awaitingTotal = awaitingPayment.reduce((sum: number, booking: any) => sum + booking.totalAmount, 0);
+  const breakdownTotal = (statusBreakdown || []).reduce((sum: number, slice: any) => sum + slice.value, 0);
 
   return (
     <div>
@@ -160,9 +203,9 @@ export default function CustomerOverviewPage() {
               />
             ) : (
               <ul className="space-y-4">
-                {recentBookings.map((booking) => {
-                  const pkg = state.packages.find((item) => item.id === booking.packageId) ?? null;
-                  const manager = state.managers.find((item) => item.id === booking.managerId) ?? null;
+                {recentBookings.map((booking: any) => {
+                  const pkg = packages.find((item: any) => item.id === booking.packageId) ?? null;
+                  const manager = managers.find((item: any) => item.id === booking.managerId) ?? null;
                   const awaiting = isAwaitingPayment(booking);
                   return (
                     <li
@@ -256,8 +299,8 @@ export default function CustomerOverviewPage() {
             {upcoming ? (
               <UpcomingCard
                 booking={upcoming}
-                packageTitle={state.packages.find((item) => item.id === upcoming.packageId)?.title ?? "Package removed"}
-                managerName={state.managers.find((item) => item.id === upcoming.managerId)?.businessName ?? "Catering partner"}
+                packageTitle={packages.find((item: any) => item.id === upcoming.packageId)?.title ?? "Package removed"}
+                managerName={managers.find((item: any) => item.id === upcoming.managerId)?.businessName ?? "Catering partner"}
               />
             ) : (
               <div className="rounded-2xl bg-[#F8F5EF] px-4 py-6 text-center">
@@ -278,7 +321,7 @@ export default function CustomerOverviewPage() {
             ) : (
               <>
                 <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#EFEAE0]" aria-hidden="true">
-                  {overview.statusBreakdown.map((slice) =>
+                  {statusBreakdown.map((slice: any) =>
                     slice.value > 0 ? (
                       <span
                         key={slice.key}
@@ -292,7 +335,7 @@ export default function CustomerOverviewPage() {
                   )}
                 </div>
                 <ul className="mt-4 space-y-2.5">
-                  {overview.statusBreakdown.map((slice) => (
+                  {statusBreakdown.map((slice: any) => (
                     <li key={slice.key} className="flex items-center justify-between text-[13px]">
                       <span className="flex items-center gap-2 text-[#5c5f57]">
                         <span

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Banknote,
@@ -14,16 +15,11 @@ import {
   Smartphone,
   TrendingUp,
   Users,
+  Loader2,
 } from "lucide-react";
-import { useStore } from "@/lib/store";
 import {
   formatLongDate,
   greetingForNow,
-  getAdminOverview,
-  getUserById,
-  getPackageById,
-  getCategoryById,
-  monthlyBookings,
 } from "@/lib/dashboard";
 import { daysUntil, formatDate, formatMoney, formatNumber, monthKey, toISODate } from "@/lib/utils";
 import type { PaymentMethod } from "@/lib/types";
@@ -33,6 +29,7 @@ import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { AdminCard, AdminPageHeader, AdminStatCard } from "@/components/dashboard/admin/AdminUi";
 import { BookingBarChart, RevenueAreaChart, StatusDonut } from "@/components/dashboard/admin/AdminCharts";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
+import { authClient } from "@/lib/auth-client";
 
 const METHOD_ICONS: Record<PaymentMethod, typeof CreditCard> = {
   Card: CreditCard,
@@ -42,24 +39,90 @@ const METHOD_ICONS: Record<PaymentMethod, typeof CreditCard> = {
 };
 
 export default function AdminOverviewPage() {
-  const { state, currentUser } = useStore();
-  const overview = getAdminOverview(state);
-  const { stats, summary } = overview;
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Extra month-over-month context, all computed from the local mock store.
-  const today = new Date();
-  const currentMonth = monthKey(toISODate(today));
-  const completedThisMonth = overview.bookings.filter(
-    (booking) => booking.status === "completed" && monthKey(booking.eventDate) === currentMonth,
-  ).length;
-  const newCustomers30 = overview.customers.filter((user) => daysUntil(user.joinedAt) >= -30).length;
-  const activeCustomers = overview.customers.filter((user) => user.status === "active").length;
-  const thisMonthBookings = monthlyBookings(overview.bookings, 1)[0]?.value ?? 0;
-  const pendingThisMonth = overview.bookings.filter(
-    (booking) => booking.status === "pending" && monthKey(booking.createdAt) === currentMonth,
-  ).length;
-  const firstName = currentUser?.name.split(" ")[0] ?? "Admin";
-  const totalRevenue6m = overview.revenueSeries.reduce((sum, point) => sum + point.value, 0);
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const session = await authClient.getSession();
+        const token = (session?.data?.session as any)?.token || localStorage.getItem("better-auth.session_token");
+
+        const response = await fetch("http://localhost:5000/api/admin/overview", {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+        });
+
+        if (!response.ok) throw new Error("Failed to fetch data");
+        const json = await response.json();
+
+        const overview = {
+          stats: json.stats,
+          customers: json.customers || [],
+          managers: json.managers || [],
+          packages: json.packages || [],
+          bookings: json.bookings || [],
+          transactions: [],
+          revenueSeries: [],
+          bookingSeries: [],
+          statusDistribution: Object.entries(json.statusCounts || {}).map(([key, value]) => ({
+            key,
+            label: key === "in_progress" ? "In Progress" : (key as string).charAt(0).toUpperCase() + (key as string).slice(1),
+            value,
+          })),
+          popularPackages: json.popularPackages || [],
+          recentBookings: json.bookings || [],
+          recentTransactions: [],
+          awaitingPayment: (json.bookings || []).filter((b: any) => b.paymentStatus === 'unpaid'),
+          summary: {
+            successfulTransactions: (json.bookings || []).filter((b: any) => b.paymentStatus === 'paid').length,
+            pendingTransactions: 0,
+            failedTransactions: 0,
+            refundedTransactions: 0,
+            averageBookingValue: json.stats.totalBookings > 0 ? json.stats.revenueReceived / json.stats.totalBookings : 0,
+            activeManagers: (json.managers || []).filter((m: any) => m.status === 'active').length,
+            publishedPackages: (json.packages || []).filter((p: any) => p.status === 'published').length,
+          },
+        };
+
+        setData(overview);
+        setLoading(false);
+      } catch (err) {
+        console.error(err);
+        setError("Error loading dashboard data. Please ensure backend is running.");
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-[#5269B0]" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-red-500 font-semibold">{error}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded bg-[#5269B0] px-4 py-2 text-white text-sm font-medium"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const { stats, summary } = data;
+  const firstName = "Admin";
+  const totalRevenue6m = stats.revenueReceived;
 
   return (
     <div>
@@ -89,42 +152,42 @@ export default function AdminOverviewPage() {
         <AdminStatCard
           label="Total Registered Customers"
           value={formatNumber(stats.customers)}
-          hint={`${activeCustomers} active · ${newCustomers30} joined in the last 30 days`}
+          hint={`${data.customers.filter((u: any) => u.status === 'active').length} active`}
           icon={Users}
           tone="blue"
         />
         <AdminStatCard
           label="Total Catering Managers"
           value={formatNumber(stats.managers)}
-          hint={`${summary.activeManagers} active partners · ${stats.managers - summary.activeManagers} inactive`}
+          hint={`${summary.activeManagers} active partners`}
           icon={ChefHat}
           tone="navy"
         />
         <AdminStatCard
           label="Total Catering Packages"
           value={formatNumber(stats.packages)}
-          hint={`${summary.publishedPackages} published · ${stats.packages - summary.publishedPackages} draft or archived`}
+          hint={`${summary.publishedPackages} published`}
           icon={Package}
           tone="blue"
         />
         <AdminStatCard
           label="Total Bookings"
           value={formatNumber(stats.totalBookings)}
-          hint={`${pendingThisMonth} pending · ${thisMonthBookings} created this month`}
+          hint={`${data.recentBookings.filter((b: any) => b.status === 'pending').length} pending`}
           icon={CalendarCheck}
           tone="amber"
         />
         <AdminStatCard
           label="Total Completed Events"
           value={formatNumber(stats.completedEvents)}
-          hint={`${completedThisMonth} completed this month`}
+          hint=""
           icon={CheckCircle2}
           tone="green"
         />
         <AdminStatCard
           label="Total Revenue Received"
           value={formatMoney(stats.revenueReceived)}
-          hint={`${summary.successfulTransactions} successful payments · ${formatMoney(summary.averageBookingValue)} avg. booking`}
+          hint={`${summary.successfulTransactions} successful payments`}
           icon={CircleDollarSign}
           tone="green"
         />
@@ -135,18 +198,18 @@ export default function AdminOverviewPage() {
         <AdminCard
           className="lg:col-span-7"
           title="Booking analytics"
-          subtitle="Bookings created per month"
+          subtitle="Bookings created across platform"
           action={
             <span className="rounded-md bg-[#EEF1F8] px-2 py-1 text-[11px] font-medium text-[#4b5a86]">
-              Last 6 months
+              All time
             </span>
           }
         >
-          <BookingBarChart data={overview.bookingSeries} />
+          <BookingBarChart data={data.bookingSeries} />
         </AdminCard>
 
         <AdminCard className="lg:col-span-5" title="Bookings by status" subtitle="Current pipeline across all partners">
-          <StatusDonut data={overview.statusDistribution} />
+          <StatusDonut data={data.statusDistribution} />
         </AdminCard>
       </div>
 
@@ -154,26 +217,26 @@ export default function AdminOverviewPage() {
         <AdminCard
           className="lg:col-span-8"
           title="Monthly revenue"
-          subtitle="Successful payments received per month"
+          subtitle="Successful payments received"
           action={
             <div className="text-right">
-              <p className="text-[11px] text-[#7a8499]">Last 6 months</p>
+              <p className="text-[11px] text-[#7a8499]">Total</p>
               <p className="text-[14px] font-bold text-[#20263A]">{formatMoney(totalRevenue6m)}</p>
             </div>
           }
         >
-          <RevenueAreaChart data={overview.revenueSeries} />
+          <RevenueAreaChart data={data.revenueSeries} />
         </AdminCard>
 
         <AdminCard className="lg:col-span-4" title="Most booked packages" subtitle="Top packages by total bookings">
-          {overview.popularPackages.length === 0 ? (
+          {data.popularPackages.length === 0 ? (
             <p className="py-6 text-center text-[12.5px] text-[#6B7488]">No packages yet.</p>
           ) : (
             <ul className="space-y-3">
-              {overview.popularPackages.map(({ pkg, bookingsCount, managerName }, index) => (
-                <li key={pkg.id} className="flex items-center gap-3">
+              {data.popularPackages.map(({ pkg, bookingsCount, managerName }: any, index: number) => (
+                <li key={pkg.id || index} className="flex items-center gap-3">
                   <span className="w-4 shrink-0 text-[11px] font-bold text-[#9aa3b5]">{index + 1}</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs from the mock store */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={pkg.image} alt={pkg.title} className="h-10 w-10 shrink-0 rounded-md border border-[#E4E8F0] object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[12.5px] font-semibold text-[#20263A]">{pkg.title}</p>
@@ -202,7 +265,7 @@ export default function AdminOverviewPage() {
           }
           bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
         >
-          {overview.recentBookings.length === 0 ? (
+          {data.recentBookings.length === 0 ? (
             <div className="p-4 sm:p-5">
               <EmptyState theme="admin" icon={CalendarCheck} title="No bookings yet" description="New booking requests will appear here." />
             </div>
@@ -221,22 +284,22 @@ export default function AdminOverviewPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {overview.recentBookings.map((booking) => {
-                    const customer = getUserById(state, booking.customerId);
-                    const pkg = getPackageById(state, booking.packageId);
+                  {data.recentBookings.map((booking: any) => {
+                    const customer = data.customers.find((c: any) => c.id === booking.customerId || c.email === booking.customerId);
+                    const pkg = data.packages.find((p: any) => p.id === booking.packageId);
                     return (
                       <tr key={booking.id} className="transition hover:bg-[#F8F9FC]">
                         <td className={`${ADMIN_STYLES.td} font-semibold`}>{booking.reference}</td>
                         <td className={ADMIN_STYLES.td}>
                           <span className="flex items-center gap-2">
-                            <Avatar src={customer?.avatar} name={customer?.name ?? "Customer"} size={26} />
-                            <span className="max-w-[130px] truncate">{customer?.name ?? "Unknown customer"}</span>
+                            <Avatar src={customer?.avatar} name={customer?.name ?? booking.customerId} size={26} />
+                            <span className="max-w-[130px] truncate">{customer?.name ?? booking.customerId}</span>
                           </span>
                         </td>
                         <td className={ADMIN_STYLES.td}>
-                          <span className="block max-w-[170px] truncate font-medium">{pkg?.title ?? "Package removed"}</span>
+                          <span className="block max-w-[170px] truncate font-medium">{pkg?.title ?? booking.packageName ?? "Package"}</span>
                           <span className="block max-w-[170px] truncate text-[11px] text-[#7a8499]">
-                            {booking.eventType} · {getCategoryById(state, pkg?.categoryId ?? "")?.name ?? "Uncategorised"}
+                            {booking.eventType}
                           </span>
                         </td>
                         <td className={ADMIN_STYLES.td}>{formatDate(booking.eventDate)}</td>
@@ -266,13 +329,13 @@ export default function AdminOverviewPage() {
             </Link>
           }
         >
-          {overview.recentTransactions.length === 0 ? (
+          {data.recentTransactions.length === 0 ? (
             <p className="py-6 text-center text-[12.5px] text-[#6B7488]">No transactions recorded yet.</p>
           ) : (
             <ul className="divide-y divide-[#EEF1F6]">
-              {overview.recentTransactions.map((transaction) => {
-                const Icon = METHOD_ICONS[transaction.method] ?? Banknote;
-                const customer = getUserById(state, transaction.customerId);
+              {data.recentTransactions.map((transaction: any) => {
+                const Icon = METHOD_ICONS[transaction.method as PaymentMethod] ?? Banknote;
+                const customer = data.customers.find((c: any) => c.id === transaction.customerId);
                 return (
                   <li key={transaction.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[#EEF1F8] text-[#5269B0]">
@@ -296,14 +359,13 @@ export default function AdminOverviewPage() {
         </AdminCard>
       </div>
 
-      {/* Awaiting payment footnote, only shown when something is outstanding */}
-      {overview.awaitingPayment.length > 0 ? (
+      {/* Awaiting payment footnote */}
+      {data.awaitingPayment.length > 0 ? (
         <p className="mt-4 text-[12px] text-[#6B7488]">
           <span className="font-semibold text-[#9a5f0a]">
-            {overview.awaitingPayment.length} completed {overview.awaitingPayment.length === 1 ? "event is" : "events are"} awaiting payment
+            {data.awaitingPayment.length} {data.awaitingPayment.length === 1 ? "booking is" : "bookings are"} awaiting payment
           </span>{" "}
-          totalling {formatMoney(overview.awaitingPayment.reduce((sum, booking) => sum + booking.totalAmount, 0))}. Customers pay from their own
-          dashboard once an event is marked completed.
+          totalling {formatMoney(data.awaitingPayment.reduce((sum: number, booking: any) => sum + booking.totalAmount, 0))}.
         </p>
       ) : null}
     </div>

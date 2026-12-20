@@ -5,8 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { useStore } from "@/lib/store";
-import { DEMO_PASSWORD } from "@/lib/seed";
+import { authClient } from "@/lib/auth-client";
 import { ROLE_HOME } from "@/components/dashboard/shared/nav";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
@@ -27,7 +26,7 @@ interface LoginErrors {
 export function LoginView({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const fieldId = useId();
-  const { login, hydrated, currentUser } = useStore();
+  const { hydrated, currentUser } = useSession();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -73,7 +72,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
 
@@ -86,14 +85,13 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    const result = login(trimmedEmail, password);
-    if (!result.ok) {
-      // Field-specific messages look clearer under the matching input.
-      const message = result.error;
-      const lower = message.toLowerCase();
-      if (lower.includes("email")) setErrors({ email: message });
-      else if (lower.includes("password")) setErrors({ password: message });
-      else setFormError(message);
+    const { data, error } = await authClient.signIn.email({
+      email: trimmedEmail,
+      password,
+    });
+
+    if (error) {
+      setFormError(error.message || "Failed to login");
       return;
     }
 
@@ -104,9 +102,8 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
       // Remembering the email is a convenience only.
     }
 
-    toast.success(`Welcome back, ${result.data?.name ?? "there"}!`);
-    // Signing in updates `currentUser`, so the redirect effect above sends the
-    // visitor to their role dashboard (or back to the page in `?next=`).
+    toast.success("Successfully logged in!");
+    router.push("/dashboard");
   };
 
   return (
@@ -202,9 +199,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
           </label>
           <button
             type="button"
-            onClick={() =>
-              toast.info("Password reset is not connected yet. Demo accounts use password demo1234.")
-            }
+            onClick={() => toast.info("Password reset is not connected yet. Use your registered email and password.")}
             className="font-medium text-[#9a5f0a] underline-offset-4 transition hover:underline"
           >
             Forgot password?
@@ -215,6 +210,10 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
           Login
         </button>
 
+        <Link href={registerHref} className={cn(PUBLIC_BTN.secondary, PUBLIC_BTN.block)}>
+          Create an account
+        </Link>
+
         <div className="flex items-center gap-3 text-[13px] text-[#6B726F]" aria-hidden="true">
           <span className="h-px flex-1 bg-[#E6E1D6]" />
           or
@@ -224,7 +223,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
         <button
           type="button"
           onClick={() =>
-            toast.info("Google sign-in is not connected in this demo yet. Use your email and password instead.")
+            toast.info("Google sign-in is not connected yet. Use your email and password instead.")
           }
           className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block)}
         >
@@ -242,11 +241,6 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
           >
             Create an account
           </Link>
-        </p>
-
-        <p className="rounded-[10px] bg-[#FBF8F2] px-3.5 py-2.5 text-center text-xs leading-relaxed text-[#6B726F]">
-          Demo customer: <span className="font-medium text-[#1C2321]">rafiq@caterpro.demo</span> · password{" "}
-          <span className="font-medium text-[#1C2321]">{DEMO_PASSWORD}</span>
         </p>
       </form>
     </AuthShell>

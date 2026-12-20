@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { useStore } from "@/lib/store";
+import { authClient, useSession } from "@/lib/auth-client";
 import { ROLE_HOME } from "@/components/dashboard/shared/nav";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
@@ -79,7 +79,7 @@ function passwordFeedback(password: string): { message: string; ok: boolean } | 
 export function RegisterView({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const fieldId = useId();
-  const { register, hydrated, currentUser } = useStore();
+  const { hydrated, currentUser } = useSession();
 
   const [avatar, setAvatar] = useState("");
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -139,7 +139,7 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
     }
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
 
@@ -166,21 +166,19 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    const result = register({
-      name: trimmedName,
+    const { data, error } = await authClient.signUp.email({
       email: trimmedEmail,
       password,
-      phone: trimmedPhone,
-      avatar: avatar || undefined,
+      name: trimmedName,
     });
 
-    if (!result.ok) {
-      if (/email/i.test(result.error)) setErrors({ email: result.error });
-      else setFormError(result.error);
+    if (error) {
+      if (/email/i.test(error.message)) setErrors({ email: error.message });
+      else setFormError(error.message);
       return;
     }
 
-    toast.success(result.message ?? "Welcome to CaterPro!");
+    toast.success("Welcome to CaterPro! Your account has been created.");
     // Registering signs the new customer in, so the redirect effect opens their dashboard.
   };
 
@@ -469,7 +467,7 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
         <button
           type="button"
           onClick={() =>
-            toast.info("Google sign-up is not connected in this demo yet. Create an account with your email instead.")
+            toast.info("Google sign-up is not connected yet. Create an account with your email instead.")
           }
           className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block)}
         >
