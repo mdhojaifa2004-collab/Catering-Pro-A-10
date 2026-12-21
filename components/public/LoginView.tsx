@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { authClient } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { ROLE_HOME } from "@/components/dashboard/shared/nav";
+import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
 import { PUBLIC_BTN, PUBLIC_STYLES } from "./styles";
@@ -26,7 +27,9 @@ interface LoginErrors {
 export function LoginView({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const fieldId = useId();
-  const { hydrated, currentUser } = useSession();
+  const session = useSession();
+  const hydrated = !session.isPending;
+  const currentUser = session.data?.user as any;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -54,7 +57,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
   const destination = currentUser
     ? safeNext && currentUser.role === "customer"
       ? safeNext
-      : ROLE_HOME[currentUser.role]
+      : ROLE_HOME[currentUser.role as Role]
     : null;
 
   useEffect(() => {

@@ -7,6 +7,7 @@ import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { authClient, useSession } from "@/lib/auth-client";
 import { ROLE_HOME } from "@/components/dashboard/shared/nav";
+import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
 import { PUBLIC_BTN, PUBLIC_STYLES } from "./styles";
@@ -79,7 +80,9 @@ function passwordFeedback(password: string): { message: string; ok: boolean } | 
 export function RegisterView({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const fieldId = useId();
-  const { hydrated, currentUser } = useSession();
+  const session = useSession();
+  const hydrated = !session.isPending;
+  const currentUser = session.data?.user as any;
 
   const [avatar, setAvatar] = useState("");
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -99,7 +102,7 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
   const destination = currentUser
     ? safeNext && currentUser.role === "customer"
       ? safeNext
-      : ROLE_HOME[currentUser.role]
+      : ROLE_HOME[currentUser.role as Role]
     : null;
 
   useEffect(() => {
@@ -173,8 +176,9 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
     });
 
     if (error) {
-      if (/email/i.test(error.message)) setErrors({ email: error.message });
-      else setFormError(error.message);
+      const errMessage = (error as any)?.message || "Registration failed";
+      if (/email/i.test(errMessage)) setErrors({ email: errMessage });
+      else setFormError(errMessage);
       return;
     }
 
