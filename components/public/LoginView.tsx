@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { authClient, useSession } from "@/lib/auth-client";
-import { ROLE_HOME } from "@/components/dashboard/shared/nav";
-import type { Role } from "@/lib/types";
+import { destinationForUser, resolveAccountStatus } from "@/lib/auth-user";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
 import { PUBLIC_BTN, PUBLIC_STYLES } from "./styles";
@@ -29,7 +28,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
   const fieldId = useId();
   const session = useSession();
   const hydrated = !session.isPending;
-  const currentUser = session.data?.user as any;
+  const currentUser = session.data?.user;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,6 +36,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   // Prefill the email saved by an earlier "Remember me" login. Reading after mount
   // keeps the server-rendered markup identical to the first client render.
@@ -54,11 +54,7 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
 
   const safeNext = nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : undefined;
   const registerHref = safeNext ? `/register?next=${encodeURIComponent(safeNext)}` : "/register";
-  const destination = currentUser
-    ? safeNext && currentUser.role === "customer"
-      ? safeNext
-      : ROLE_HOME[currentUser.role as Role]
-    : null;
+  const destination = currentUser ? destinationForUser(currentUser, safeNext) : null;
 
   useEffect(() => {
     if (hydrated && destination) router.replace(destination);
@@ -88,25 +84,47 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    const { data, error } = await authClient.signIn.email({
-      email: trimmedEmail,
-      password,
-    });
-
-    if (error) {
-      setFormError(error.message || "Failed to login");
-      return;
-    }
-
+    setSubmitting(true);
     try {
-      if (remember) window.localStorage.setItem(REMEMBER_KEY, trimmedEmail.toLowerCase());
-      else window.localStorage.removeItem(REMEMBER_KEY);
-    } catch {
-      // Remembering the email is a convenience only.
-    }
+      const { data, error } = await authClient.signIn.email({
+        email: trimmedEmail,
+        password,
+        rememberMe: remember,
+      });
 
-    toast.success("Successfully logged in!");
-    router.push("/dashboard");
+      if (error) {
+        setFormError(error.message || "Failed to login");
+        return;
+      }
+
+      try {
+        if (remember) window.localStorage.setItem(REMEMBER_KEY, trimmedEmail.toLowerCase());
+        else window.localStorage.removeItem(REMEMBER_KEY);
+      } catch {
+        // Remembering the email is a convenience only.
+      }
+
+      // Pull the fresh session so a valid role (or the customer default) is known
+      // before leaving the login page.
+      const sessionResult = await authClient.getSession();
+      const user = data?.user ?? sessionResult?.data?.user;
+      if (user && resolveAccountStatus(user) !== "active") {
+        await authClient.signOut().catch(() => undefined);
+        setFormError(
+          user.status === "pending"
+            ? "Your manager account is pending admin approval. You can sign in once an admin approves it."
+            : "Your account has been deactivated. Please contact support.",
+        );
+        return;
+      }
+      toast.success("Successfully logged in!");
+      await session.refetch().catch(() => undefined);
+      router.replace(destinationForUser(user ?? { role: "customer" }, safeNext));
+    } catch {
+      setFormError("We couldn't log you in right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -209,8 +227,8 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
           </button>
         </div>
 
-        <button type="submit" className={cn(PUBLIC_BTN.primary, PUBLIC_BTN.block)}>
-          Login
+        <button type="submit" disabled={submitting} className={cn(PUBLIC_BTN.primary, PUBLIC_BTN.block, submitting && "opacity-70")}>
+          {submitting ? "Logging in…" : "Login"}
         </button>
 
         <Link href={registerHref} className={cn(PUBLIC_BTN.secondary, PUBLIC_BTN.block)}>

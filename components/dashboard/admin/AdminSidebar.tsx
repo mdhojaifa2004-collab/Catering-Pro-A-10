@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Tags,
   UserCircle,
+  UserCog,
   Users,
   X,
   type LucideIcon,
@@ -56,6 +57,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: "Customers",
         icon: Users,
         keywords: "users accounts clients customers",
+      },
+      {
+        href: "/dashboard/admin/roles",
+        label: "Role Management",
+        icon: UserCog,
+        keywords: "roles permissions access admin manager customer users",
       },
       {
         href: "/dashboard/admin/managers",

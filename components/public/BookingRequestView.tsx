@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarDays, Lock, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { authClient, useSession } from "@/lib/auth-client";
+import { resolveRole, type AuthUser } from "@/lib/auth-user";
 import { useStore } from "@/lib/store";
 import type { CateringPackage, User } from "@/lib/types";
 import { EVENT_TYPE_SUGGESTIONS } from "@/lib/dashboard-options";
@@ -25,13 +27,14 @@ interface FieldErrors {
 
 /**
  * Booking request screen (`/packages/[id]/book`).
- * Requests are stored through the local mock store and require a signed-in
- * customer account; the real session/API check replaces this in a later step.
+ * Requires a real, signed-in Better Auth customer session.
  */
 export function BookingRequestView({ id }: { id: string }) {
-  const { state, hydrated, currentUser, loginAs, logout } = useStore();
+  const { state, hydrated } = useStore();
+  const { data: session, isPending: authPending } = useSession();
+  const authUser = session?.user as AuthUser | undefined;
 
-  if (!hydrated) {
+  if (!hydrated || authPending) {
     return <PublicLoading label="Preparing your booking form…" />;
   }
 
@@ -62,66 +65,64 @@ export function BookingRequestView({ id }: { id: string }) {
   }
 
   const categoryName = state.categories.find((category) => category.id === pkg.categoryId)?.name ?? "Catering";
+  const nextPath = `/packages/${pkg.id}/book`;
 
-  if (!currentUser) {
+  if (!authUser) {
     return (
       <CustomerGate
         title="Sign in to request this booking"
         description="Booking requests are linked to your CaterPro customer account so you can follow every status update and pay after your event is completed."
-        primaryLabel="Continue as demo customer"
-        onContinue={() => {
-          const result = loginAs("customer");
-          if (!result.ok) {
-            toast.error(result.error);
-            return;
-          }
-          toast.success(`Signed in as ${result.data?.name ?? "demo customer"}.`);
+        primary={{
+          href: `/login?next=${encodeURIComponent(nextPath)}`,
+          label: "Sign in with email",
         }}
         secondary={{
-          href: `/login?next=${encodeURIComponent(`/packages/${pkg.id}/book`)}`,
-          label: "Sign in with email",
+          href: `/register?next=${encodeURIComponent(nextPath)}`,
+          label: "Create a customer account",
         }}
       />
     );
   }
 
-  if (currentUser.role !== "customer") {
+  const role = resolveRole(authUser);
+  if (role !== "customer") {
     return (
       <CustomerGate
         title="Customer account required"
-        description={`You are signed in as ${currentUser.name} (${ROLE_LABEL[currentUser.role]}). Only customer accounts can submit booking requests — switch to the demo customer account to continue.`}
-        primaryLabel="Switch to demo customer account"
-        onContinue={() => {
-          const result = loginAs("customer");
-          if (!result.ok) {
-            toast.error(result.error);
-            return;
-          }
-          toast.success(`Signed in as ${result.data?.name ?? "demo customer"}.`);
-        }}
-        secondary={{ href: ROLE_HOME[currentUser.role], label: "Go to my dashboard" }}
-        onSignOut={() => {
-          logout();
+        description={`You are signed in as ${authUser.name} (${ROLE_LABEL[role]}). Only customer accounts can submit booking requests.`}
+        primary={{ href: ROLE_HOME[role], label: "Go to my dashboard" }}
+        onSignOut={async () => {
+          await authClient.signOut().catch(() => undefined);
           toast.success("Signed out.");
         }}
       />
     );
   }
 
-  return <BookingForm key={pkg.id} pkg={pkg} categoryName={categoryName} user={currentUser} />;
+  const customerUser: User = {
+    id: authUser.id,
+    name: authUser.name,
+    email: authUser.email,
+    phone: authUser.phone ?? "",
+    avatar: authUser.image ?? "",
+    role: "customer",
+    status: "active",
+    joinedAt: authUser.createdAt ? new Date(authUser.createdAt).toISOString() : isoDaysFromNow(0),
+  };
+
+  return <BookingForm key={pkg.id} pkg={pkg} categoryName={categoryName} user={customerUser} />;
 }
 
 interface CustomerGateProps {
   title: string;
   description: string;
-  primaryLabel: string;
-  onContinue: () => void;
+  primary: { href: string; label: string };
   secondary?: { href: string; label: string };
   onSignOut?: () => void;
 }
 
 /** Friendly sign-in prompt shown before a customer can fill in the booking form. */
-function CustomerGate({ title, description, primaryLabel, onContinue, secondary, onSignOut }: CustomerGateProps) {
+function CustomerGate({ title, description, primary, secondary, onSignOut }: CustomerGateProps) {
   return (
     <div className={cn(PUBLIC_WRAP, "py-16")}>
       <div className="mx-auto max-w-lg rounded-[18px] border border-[#E6E1D6] bg-white p-7 text-center shadow-[0_2px_12px_rgba(15,59,58,0.06)] sm:p-10">
@@ -132,10 +133,10 @@ function CustomerGate({ title, description, primaryLabel, onContinue, secondary,
         <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-[#6B726F]">{description}</p>
 
         <div className="mt-6 flex flex-col items-stretch gap-2.5">
-          <button type="button" onClick={onContinue} className={cn(PUBLIC_BTN.accent, PUBLIC_BTN.block)}>
+          <Link href={primary.href} className={cn(PUBLIC_BTN.accent, PUBLIC_BTN.block)}>
             <UserRound aria-hidden="true" className="h-4 w-4" />
-            {primaryLabel}
-          </button>
+            {primary.label}
+          </Link>
           {secondary ? (
             <Link href={secondary.href} className={cn(PUBLIC_BTN.outline, PUBLIC_BTN.block)}>
               {secondary.label}
@@ -153,8 +154,7 @@ function CustomerGate({ title, description, primaryLabel, onContinue, secondary,
         </div>
 
         <p className={cn(PUBLIC_STYLES.note, "mt-6 text-left")}>
-          Demo note: accounts and bookings are stored in your browser for now. Real sign-in and the booking API will
-          replace this mock flow in a later step.
+          You&apos;ll come straight back to this booking form after signing in.
         </p>
         <p className="mt-4 text-sm">
           <Link href="/packages" className="font-medium text-[#0F3B3A] underline-offset-4 hover:underline">

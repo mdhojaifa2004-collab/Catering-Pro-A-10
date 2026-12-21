@@ -5,7 +5,7 @@ import { PublicLoading } from "@/components/public/PublicStates";
 
 export const metadata: Metadata = {
   title: "Create Account",
-  description: "Create your free CaterPro customer account to explore catering packages and request bookings.",
+  description: "Create a CaterPro customer account or apply as a catering manager.",
 };
 
 // Reads the optional `?next=` redirect target, so navigation may wait briefly for search params.

@@ -3,13 +3,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ChevronRight, LogOut, Menu, Package, Search } from "lucide-react";
-import { toast } from "sonner";
+import { CalendarDays, ChevronRight, Menu, Package, Search } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
+import { type AuthUser } from "@/lib/auth-user";
 import { useStore } from "@/lib/store";
 import { formatLongDate } from "@/lib/dashboard";
 import { MANAGER_STYLES } from "../shared/styles";
 import { RoleGate } from "../shared/RoleGate";
-import { EmptyState } from "../shared/States";
 import { MANAGER_NAV_ITEMS, MANAGER_ROOT, ManagerSidebar } from "./ManagerSidebar";
 
 /** Forest + cream manager shell with a sticky contextual header. */
@@ -31,9 +31,14 @@ function useCurrentPageLabel(pathname: string | null) {
 
 function ManagerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { state, currentManager, currentUser, logout } = useStore();
+  const { data: session } = useSession();
+  const sessionUser = session?.user as AuthUser | undefined;
+  const { state, currentManager, currentUser } = useStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pageLabel = useCurrentPageLabel(pathname);
+  const managerName = currentManager?.name ?? sessionUser?.name ?? currentUser?.name ?? "Manager";
+  const businessName = currentManager?.businessName ?? sessionUser?.businessName ?? "CaterPro Partner";
+  const managerAvatar = currentManager?.avatar || sessionUser?.image || currentUser?.avatar || "";
 
   const pendingCount = useMemo(
     () =>
@@ -42,33 +47,6 @@ function ManagerShell({ children }: { children: ReactNode }) {
         : 0,
     [state.bookings, currentManager],
   );
-
-  const handleLogout = () => {
-    logout();
-    toast.success("Signed out of the manager studio.");
-  };
-
-  if (!currentManager) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F3ED] px-4 py-10 font-sans">
-        <div className="w-full max-w-md">
-          <EmptyState
-            theme="manager"
-            icon={Package}
-            tone="error"
-            title="No catering business linked"
-            description={`Your account (${currentUser?.email ?? "manager"}) is not linked to a catering business yet. Ask a platform admin to re-authorize your partner profile, or sign out and use the demo manager account.`}
-            action={
-              <button type="button" className={MANAGER_STYLES.btnPrimary} onClick={handleLogout}>
-                <LogOut className="h-4 w-4" />
-                Sign out
-              </button>
-            }
-          />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#F5F3ED] font-sans text-[#252923]">
@@ -94,7 +72,7 @@ function ManagerShell({ children }: { children: ReactNode }) {
 
             <div className="hidden min-w-0 lg:block">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#9a8f7f]">
-                {currentManager.businessName}
+                {businessName}
               </p>
               <h2 className="truncate font-manrope text-[17px] font-bold leading-tight text-[#253D32]">{pageLabel}</h2>
             </div>
@@ -129,15 +107,15 @@ function ManagerShell({ children }: { children: ReactNode }) {
                 href="/dashboard/manager/profile"
                 className="group flex items-center gap-2.5 rounded-[10px] border border-transparent py-1 pl-1 pr-1 transition hover:border-[#E6E2D6] hover:bg-white sm:pr-3"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- manager avatar comes from the mock store */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- manager avatar comes from the manager profile */}
                 <img
-                  src={currentManager.avatar || "/images/people/nusrat.jpg"}
-                  alt={currentManager.name}
+                  src={managerAvatar || "/images/people/nusrat.jpg"}
+                  alt={managerName}
                   className="h-9 w-9 rounded-[10px] border border-[#E6E2D6] object-cover"
                 />
                 <span className="hidden text-left md:block">
                   <span className="block max-w-[140px] truncate font-manrope text-[12.5px] font-bold leading-tight text-[#253D32]">
-                    {currentManager.name}
+                    {managerName}
                   </span>
                   <span className="block text-[10.5px] leading-tight text-[#8a8f88]">Catering Manager</span>
                 </span>

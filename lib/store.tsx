@@ -24,6 +24,8 @@ import type {
 } from "./types";
 import { DEMO_PASSWORD, IMG, STORE_VERSION, createSeedState } from "./seed";
 import { isoDaysFromNow, nextEventStatus, slugify, uid } from "./utils";
+import { authClient, useSession } from "./auth-client";
+import { resolveRole, type AuthUser } from "./auth-user";
 
 const STORAGE_KEY = "caterpro-platform-store";
 
@@ -93,6 +95,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoreState>(() => createSeedState());
   const [hydrated, setHydrated] = useState(false);
   const stateRef = useRef(state);
+  const { data: authSession, isPending: authPending } = useSession();
+  const authUser = authSession?.user as AuthUser | undefined;
 
   // Keep action callbacks reading the most recently committed demo state.
   useEffect(() => {
@@ -112,6 +116,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (hydrated) persistState(state);
   }, [state, hydrated]);
+
+  // Keep the workspace identity aligned with the real Better Auth session.
+  // The mock store only supplies seeded business data; it never signs users in.
+  useEffect(() => {
+    if (!hydrated || authPending) return;
+
+    if (!authUser) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clears stale local identity once auth resolves
+      setState((prev) => (prev.currentUserId === null ? prev : { ...prev, currentUserId: null }));
+      return;
+    }
+
+    setState((prev) => {
+      const existing = prev.users.find((user) => user.id === authUser.id || user.email.toLowerCase() === authUser.email.toLowerCase());
+      const joinedAt = authUser.createdAt
+        ? new Date(authUser.createdAt).toISOString()
+        : existing?.joinedAt ?? isoDaysFromNow(0);
+      const nextUser: User = {
+        id: authUser.id,
+        name: authUser.name,
+        email: authUser.email,
+        phone: authUser.phone || existing?.phone || "",
+        address: existing?.address || "",
+        avatar: authUser.image || existing?.avatar || "",
+        role: resolveRole(authUser) || existing?.role || "customer",
+        status: "active",
+        joinedAt,
+        managerId: existing?.managerId,
+      };
+      const unchanged =
+        prev.currentUserId === nextUser.id &&
+        existing &&
+        existing.id === nextUser.id &&
+        existing.name === nextUser.name &&
+        existing.email === nextUser.email &&
+        existing.phone === nextUser.phone &&
+        existing.avatar === nextUser.avatar &&
+        existing.role === nextUser.role &&
+        existing.managerId === nextUser.managerId;
+      if (unchanged) return prev;
+      return {
+        ...prev,
+        users: existing ? prev.users.map((user) => (user.id === existing.id ? nextUser : user)) : [...prev.users, nextUser],
+        currentUserId: nextUser.id,
+      };
+    });
+  }, [hydrated, authPending, authUser]);
 
   const currentUser = useMemo(
     () => state.users.find((u) => u.id === state.currentUserId) ?? null,
@@ -169,6 +220,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setState((prev) => ({ ...prev, currentUserId: null }));
+    // Clear the real Better Auth session as well as the local identity.
+    void authClient.signOut().catch(() => undefined);
   }, []);
 
   const updateProfile = useCallback(

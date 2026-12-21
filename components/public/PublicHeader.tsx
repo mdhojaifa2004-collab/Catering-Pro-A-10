@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { toast } from "sonner";
-import { useStore } from "@/lib/store";
+import { authClient, useSession } from "@/lib/auth-client";
+import { resolveRole } from "@/lib/auth-user";
 import { ROLE_HOME } from "@/components/dashboard/shared/nav";
 import { cn } from "@/lib/utils";
 import { PublicLogo } from "./PublicLogo";
@@ -27,7 +28,9 @@ function isActive(pathname: string, href: string) {
 export function PublicHeader() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const { currentUser, logout } = useStore();
+  const { data: session } = useSession();
+  const currentUser = session?.user;
+  const homePath = currentUser ? ROLE_HOME[resolveRole(currentUser)] : null;
   // The open menu remembers which route it was opened on, so navigating anywhere
   // closes it automatically without a state-syncing effect.
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -35,11 +38,12 @@ export function PublicHeader() {
 
   const closeMenu = () => setOpenPath(null);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     closeMenu();
-    logout();
+    await authClient.signOut().catch(() => undefined);
     toast.success("Signed out.");
-    router.push("/");
+    router.replace("/");
+    router.refresh();
   };
 
   return (
@@ -64,9 +68,9 @@ export function PublicHeader() {
         </nav>
 
         <div className="hidden items-center gap-2.5 min-[961px]:flex">
-          {currentUser ? (
+          {homePath ? (
             <>
-              <Link href={ROLE_HOME[currentUser.role]} className={cn(PUBLIC_BTN.outline, PUBLIC_BTN.sm)}>
+              <Link href={homePath} className={cn(PUBLIC_BTN.outline, PUBLIC_BTN.sm)}>
                 Dashboard
               </Link>
               <button type="button" onClick={handleLogout} className={cn(PUBLIC_BTN.primary, PUBLIC_BTN.sm)}>
@@ -87,8 +91,8 @@ export function PublicHeader() {
 
         {/* Compact mobile CTA stays visible next to the menu button, matching the design. */}
         <div className="flex items-center gap-2 min-[961px]:hidden">
-          {currentUser ? (
-            <Link href={ROLE_HOME[currentUser.role]} className={cn(PUBLIC_BTN.primary, PUBLIC_BTN.sm)}>
+          {homePath ? (
+            <Link href={homePath} className={cn(PUBLIC_BTN.primary, PUBLIC_BTN.sm)}>
               Dashboard
             </Link>
           ) : (
@@ -132,10 +136,10 @@ export function PublicHeader() {
               })}
             </nav>
             <div className="mt-3 flex flex-col gap-2.5 border-t border-[#E6E1D6] pt-4">
-              {currentUser ? (
+              {homePath ? (
                 <>
                   <Link
-                    href={ROLE_HOME[currentUser.role]}
+                    href={homePath}
                     onClick={closeMenu}
                     className={cn(PUBLIC_BTN.outline, PUBLIC_BTN.block)}
                   >

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { PublicLogo } from "./PublicLogo";
 
 interface AuthShellProps {
@@ -7,6 +8,7 @@ interface AuthShellProps {
   headline: string;
   copy: string;
   caption: string;
+  contentClassName?: string;
   children: ReactNode;
 }
 
@@ -15,7 +17,7 @@ interface AuthShellProps {
  * The art panel sits on the left on desktop and collapses into a compact banner
  * above the form on small screens.
  */
-export function AuthShell({ image, headline, copy, caption, children }: AuthShellProps) {
+export function AuthShell({ image, headline, copy, caption, contentClassName, children }: AuthShellProps) {
   return (
     <div className="grid min-h-screen bg-white text-[#1C2321] min-[961px]:grid-cols-2">
       <aside className="relative flex min-h-[240px] flex-col justify-between gap-6 overflow-hidden bg-[#0F3B3A] p-8 text-white min-[961px]:min-h-screen min-[961px]:p-12">
@@ -37,7 +39,11 @@ export function AuthShell({ image, headline, copy, caption, children }: AuthShel
         <p className="relative text-xs text-white/70">{caption}</p>
       </aside>
 
-      <div className="flex items-center justify-center px-6 py-12 min-[961px]:px-10">{children}</div>
+      <div
+        className={cn("flex items-center justify-center px-6 py-12 min-[961px]:px-10", contentClassName)}
+      >
+        {children}
+      </div>
     </div>
   );
 }

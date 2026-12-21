@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Building2,
@@ -19,6 +19,7 @@ import {
   UserX,
 } from "lucide-react";
 import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
 import { useStore } from "@/lib/store";
 import type { Manager, ManagerStatus } from "@/lib/types";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -31,8 +32,27 @@ import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
 
 const EMPTY_FORM = { name: "", businessName: "", email: "", phone: "" };
 
+interface LiveManagerAccount {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  businessName: string;
+  status: "pending" | "active" | "inactive";
+  createdAt?: string | null;
+}
+
+async function getAdminToken(): Promise<string | undefined> {
+  const session = await authClient.getSession();
+  const sessionData = session?.data?.session as { token?: string } | undefined;
+  return sessionData?.token;
+}
+
 export default function AdminManagersPage() {
   const { state, addManager, setManagerStatus } = useStore();
+  const [liveManagers, setLiveManagers] = useState<LiveManagerAccount[]>([]);
+  const [liveState, setLiveState] = useState<"loading" | "ready" | "error">("loading");
+  const [updatingLiveId, setUpdatingLiveId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | ManagerStatus>("all");
   const [addOpen, setAddOpen] = useState(false);
@@ -40,6 +60,75 @@ export default function AdminManagersPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<{ manager: Manager; next: ManagerStatus } | null>(null);
+
+  const fetchLiveManagers = useCallback(async (): Promise<LiveManagerAccount[]> => {
+    const token = await getAdminToken();
+    if (!token) throw new Error("Missing admin session");
+    const response = await fetch("http://localhost:5000/api/admin/managers", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error("Failed to load manager accounts");
+    const json = (await response.json()) as { managers?: LiveManagerAccount[] };
+    return Array.isArray(json.managers) ? json.managers : [];
+  }, []);
+
+  const loadLiveManagers = useCallback(async () => {
+    try {
+      const managers = await fetchLiveManagers();
+      setLiveManagers(managers);
+      setLiveState("ready");
+    } catch {
+      setLiveState("error");
+    }
+  }, [fetchLiveManagers]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const managers = await fetchLiveManagers();
+        if (cancelled) return;
+        setLiveManagers(managers);
+        setLiveState("ready");
+      } catch {
+        if (!cancelled) setLiveState("error");
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchLiveManagers]);
+
+  const handleLiveStatusChange = async (managerId: string, nextStatus: "active" | "inactive") => {
+    setUpdatingLiveId(managerId);
+    try {
+      const token = await getAdminToken();
+      if (!token) throw new Error("Your admin session has expired. Please sign in again.");
+      const response = await fetch(`http://localhost:5000/api/admin/managers/${managerId}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = (await response.json().catch(() => ({}))) as { message?: string };
+      if (!response.ok) throw new Error(json.message || "Could not update manager status");
+      toast.success(
+        nextStatus === "active"
+          ? "Manager approved. They can now sign in to the Manager Studio."
+          : "Manager deactivated. Their active sessions were signed out.",
+      );
+      await loadLiveManagers();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update manager status");
+    } finally {
+      setUpdatingLiveId(null);
+    }
+  };
+
+  const pendingLive = liveManagers.filter((manager) => manager.status === "pending");
 
   const rows = useMemo(() => {
     return state.managers
@@ -119,6 +208,114 @@ export default function AdminManagersPage() {
           </button>
         }
       />
+
+      {/* Live manager accounts from Better Auth + MongoDB, including pending applications */}
+      <AdminCard className="mb-4" bodyClassName="p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[14px] font-bold text-[#20263A]">Live manager accounts</h2>
+            <p className="mt-1 text-[12px] text-[#6B7488]">
+              New manager registrations stay pending until you approve them. Approved managers can sign in with their own
+              email and password.
+            </p>
+          </div>
+          <span
+            className={
+              pendingLive.length > 0
+                ? "rounded-[5px] bg-[#D98A1F22] px-2.5 py-1 text-[11px] font-semibold text-[#9a5f0a]"
+                : "rounded-[5px] bg-[#1F9D6B1c] px-2.5 py-1 text-[11px] font-semibold text-[#12744e]"
+            }
+          >
+            {pendingLive.length > 0 ? `${pendingLive.length} pending approval` : "No pending applications"}
+          </span>
+        </div>
+
+        {liveState === "loading" ? (
+          <p className="mt-4 rounded-lg border border-[#E4E8F0] bg-[#F8F9FC] px-3.5 py-3 text-[12px] text-[#6B7488]">
+            Loading live manager accounts…
+          </p>
+        ) : liveState === "error" ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#f1c9c6] bg-[#D0443B0d] px-3.5 py-3 text-[12px] text-[#a32f27]">
+            <span>Could not load live manager accounts from the backend.</span>
+            <button type="button" className={ADMIN_STYLES.btnSecondarySm} onClick={() => void loadLiveManagers()}>
+              Retry
+            </button>
+          </div>
+        ) : liveManagers.length === 0 ? (
+          <p className="mt-4 rounded-lg border border-[#E4E8F0] bg-[#F8F9FC] px-3.5 py-3 text-[12px] text-[#6B7488]">
+            No manager accounts have registered yet.
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {liveManagers.map((manager) => (
+              <div
+                key={manager.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E8F0] bg-[#F8F9FC] px-3.5 py-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-[13px] font-bold text-[#20263A]">{manager.businessName}</p>
+                    <span
+                      className={
+                        manager.status === "pending"
+                          ? "rounded-[5px] bg-[#D98A1F22] px-2 py-0.5 text-[10.5px] font-semibold text-[#9a5f0a]"
+                          : manager.status === "inactive"
+                            ? "rounded-[5px] bg-[#6B748822] px-2 py-0.5 text-[10.5px] font-semibold text-[#4b5466]"
+                            : "rounded-[5px] bg-[#1F9D6B1c] px-2 py-0.5 text-[10.5px] font-semibold text-[#12744e]"
+                      }
+                    >
+                      {manager.status === "pending"
+                        ? "Pending approval"
+                        : manager.status === "inactive"
+                          ? "Inactive"
+                          : "Active"}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-[12px] text-[#6B7488]">
+                    {manager.name} · {manager.email}
+                  </p>
+                  {manager.phone ? (
+                    <p className="mt-0.5 text-[11.5px] text-[#8a93a6]">{manager.phone}</p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {manager.status === "pending" ? (
+                    <button
+                      type="button"
+                      className={ADMIN_STYLES.btnPrimarySm}
+                      disabled={updatingLiveId === manager.id}
+                      onClick={() => void handleLiveStatusChange(manager.id, "active")}
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      {updatingLiveId === manager.id ? "Approving…" : "Approve"}
+                    </button>
+                  ) : manager.status === "active" ? (
+                    <button
+                      type="button"
+                      className={ADMIN_STYLES.btnSecondarySm}
+                      disabled={updatingLiveId === manager.id}
+                      onClick={() => void handleLiveStatusChange(manager.id, "inactive")}
+                    >
+                      <UserX className="h-3.5 w-3.5" />
+                      {updatingLiveId === manager.id ? "Updating…" : "Deactivate"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={ADMIN_STYLES.btnPrimarySm}
+                      disabled={updatingLiveId === manager.id}
+                      onClick={() => void handleLiveStatusChange(manager.id, "active")}
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      {updatingLiveId === manager.id ? "Updating…" : "Activate"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </AdminCard>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminSummaryTile label="Total managers" value={String(rows.length)} hint="Registered catering partners" />
