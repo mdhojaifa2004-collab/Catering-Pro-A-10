@@ -14,11 +14,12 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import type { Booking } from "@/lib/types";
-import { greetingForNow } from "@/lib/dashboard";
+import type { Booking, CateringPackage, Manager } from "@/lib/types";
+import { greetingForNow, type StatusSlice } from "@/lib/dashboard";
 import { isAwaitingPayment, formatDate, formatMoney, relativeDay, daysUntil } from "@/lib/utils";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { EmptyState } from "@/components/dashboard/shared/States";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { BookingProgressMini } from "@/components/dashboard/customer/BookingProgress";
 import {
   CustomerPageHeader,
@@ -26,7 +27,7 @@ import {
   CustomerStatCard,
 } from "@/components/dashboard/customer/CustomerUi";
 import { CUSTOMER_STYLES } from "@/components/dashboard/shared/styles";
-import { authClient } from "@/lib/auth-client";
+import { apiRequest, getAuthToken } from "@/lib/api";
 
 const BREAKDOWN_COLORS: Record<string, string> = {
   pending: "#C77B58",
@@ -35,28 +36,39 @@ const BREAKDOWN_COLORS: Record<string, string> = {
   closed: "#b9b3a7",
 };
 
+interface CustomerOverviewData {
+  currentUser: { id: string; name: string; email: string; role: string } | null;
+  stats: {
+    total: number;
+    pending: number;
+    confirmed: number;
+    completed: number;
+    totalPaid: number;
+  };
+  bookings: Booking[];
+  awaitingPayment: Booking[];
+  upcoming: Booking | null;
+  statusBreakdown?: StatusSlice[];
+  packages: CateringPackage[];
+  managers: Manager[];
+}
+
 export default function CustomerOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [overviewData, setOverviewData] = useState<any>(null);
+  const [overviewData, setOverviewData] = useState<CustomerOverviewData | null>(null);
 
   useEffect(() => {
     async function fetchData() {
       try {
-        const session = await authClient.getSession();
-        const token = (session?.data?.session as any)?.token || localStorage.getItem("better-auth.session_token");
-        const res = await fetch("http://localhost:5000/api/customer/overview", {
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-          }
-        });
-        if (!res.ok) {
-          throw new Error("Failed to fetch customer overview");
+        const token = await getAuthToken();
+        const result = await apiRequest<CustomerOverviewData>("/api/customer/overview", { token });
+        if (!result.ok || !result.data) {
+          throw new Error(result.message || "Failed to load customer overview");
         }
-        const json = await res.json();
-        setOverviewData(json);
-      } catch (err: any) {
-        setError(err.message);
+        setOverviewData(result.data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load customer overview");
       } finally {
         setLoading(false);
       }
@@ -85,8 +97,9 @@ export default function CustomerOverviewPage() {
   const firstName = currentUser?.name?.split(" ")[0] ?? "there";
 
   const recentBookings = bookings.slice(0, 3);
-  const awaitingTotal = awaitingPayment.reduce((sum: number, booking: any) => sum + booking.totalAmount, 0);
-  const breakdownTotal = (statusBreakdown || []).reduce((sum: number, slice: any) => sum + slice.value, 0);
+  const awaitingTotal = awaitingPayment.reduce((sum, booking) => sum + booking.totalAmount, 0);
+  const breakdownSlices = statusBreakdown ?? [];
+  const breakdownTotal = breakdownSlices.reduce((sum, slice) => sum + slice.value, 0);
 
   return (
     <div>
@@ -203,9 +216,9 @@ export default function CustomerOverviewPage() {
               />
             ) : (
               <ul className="space-y-4">
-                {recentBookings.map((booking: any) => {
-                  const pkg = packages.find((item: any) => item.id === booking.packageId) ?? null;
-                  const manager = managers.find((item: any) => item.id === booking.managerId) ?? null;
+                {recentBookings.map((booking) => {
+                  const pkg = packages.find((item) => item.id === booking.packageId) ?? null;
+                  const manager = managers.find((item) => item.id === booking.managerId) ?? null;
                   const awaiting = isAwaitingPayment(booking);
                   return (
                     <li
@@ -213,9 +226,8 @@ export default function CustomerOverviewPage() {
                       className="rounded-2xl border border-[#E8E2D6] bg-[#FDFBF7] p-4 sm:p-5"
                     >
                       <div className="flex flex-col gap-4 sm:flex-row">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs from the mock store */}
-                        <img
-                          src={pkg?.image ?? "/images/packages/grand-buffet.jpg"}
+                        <CoverImage
+                          src={pkg?.image}
                           alt={pkg?.title ?? "Catering package"}
                           className="h-36 w-full shrink-0 rounded-xl object-cover sm:h-[104px] sm:w-[136px]"
                         />
@@ -299,8 +311,8 @@ export default function CustomerOverviewPage() {
             {upcoming ? (
               <UpcomingCard
                 booking={upcoming}
-                packageTitle={packages.find((item: any) => item.id === upcoming.packageId)?.title ?? "Package removed"}
-                managerName={managers.find((item: any) => item.id === upcoming.managerId)?.businessName ?? "Catering partner"}
+                packageTitle={packages.find((item) => item.id === upcoming.packageId)?.title ?? "Package removed"}
+                managerName={managers.find((item) => item.id === upcoming.managerId)?.businessName ?? "Catering partner"}
               />
             ) : (
               <div className="rounded-2xl bg-[#F8F5EF] px-4 py-6 text-center">
@@ -321,7 +333,7 @@ export default function CustomerOverviewPage() {
             ) : (
               <>
                 <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#EFEAE0]" aria-hidden="true">
-                  {statusBreakdown.map((slice: any) =>
+                  {breakdownSlices.map((slice) =>
                     slice.value > 0 ? (
                       <span
                         key={slice.key}
@@ -335,7 +347,7 @@ export default function CustomerOverviewPage() {
                   )}
                 </div>
                 <ul className="mt-4 space-y-2.5">
-                  {statusBreakdown.map((slice: any) => (
+                  {breakdownSlices.map((slice) => (
                     <li key={slice.key} className="flex items-center justify-between text-[13px]">
                       <span className="flex items-center gap-2 text-[#5c5f57]">
                         <span

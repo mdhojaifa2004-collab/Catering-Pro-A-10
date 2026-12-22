@@ -38,7 +38,7 @@ const TOOLTIP_STYLE = {
 
 const AXIS_TICK = { fill: "#7a8499", fontSize: 11 };
 
-/** Bookings created per month (derived from the mock store). */
+/** Bookings created per month (derived from live workspace data). */
 export function BookingBarChart({ data }: { data: MonthPoint[] }) {
   return (
     <div className="h-[240px] w-full">
@@ -60,7 +60,7 @@ export function BookingBarChart({ data }: { data: MonthPoint[] }) {
   );
 }
 
-/** Successful payment volume per month (derived from the mock store). */
+/** Successful payment volume per month (derived from live workspace data). */
 export function RevenueAreaChart({ data }: { data: MonthPoint[] }) {
   return (
     <div className="h-[240px] w-full">

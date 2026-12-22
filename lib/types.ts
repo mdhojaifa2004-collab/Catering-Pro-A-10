@@ -89,15 +89,17 @@ export interface User {
   status: "active" | "inactive";
   joinedAt: string;
   managerId?: string;
-  /** Local demo only — a real deployment authenticates through BetterAuth. */
-  demoPassword?: string;
 }
 
 export interface Booking {
   id: string;
   reference: string;
   customerId: string;
+  /** Customer email from MongoDB; shown to managers and admins. */
+  customerEmail?: string;
   packageId: string;
+  /** Package title snapshot from MongoDB, when the package was removed. */
+  packageName?: string;
   managerId: string;
   eventType: string;
   eventDate: string;

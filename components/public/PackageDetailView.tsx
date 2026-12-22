@@ -6,6 +6,7 @@ import { Check, UtensilsCrossed } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn, formatMoney } from "@/lib/utils";
 import { StarRating, RelatedPackageCard } from "./PackageCard";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { PublicLoading } from "./PublicStates";
 import { PUBLIC_BTN, PUBLIC_STYLES, PUBLIC_WRAP } from "./styles";
 
@@ -107,8 +108,7 @@ export function PackageDetailView({ id }: { id: string }) {
           {/* Gallery: large main image plus up to three thumbnails */}
           <div className="grid grid-cols-3 grid-rows-[200px_80px] gap-3 sm:grid-cols-[3fr_1fr] sm:grid-rows-[repeat(3,110px)]">
             <div className="relative col-span-3 row-span-1 overflow-hidden rounded-[14px] bg-[#EFEAE0] sm:col-span-1 sm:row-span-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- package images may be custom URLs or data URLs from the store */}
-              <img src={mainImage} alt={pkg.title} className="h-full w-full object-cover" />
+              <CoverImage src={mainImage} alt={pkg.title} className="h-full w-full object-cover" />
             </div>
             {thumbnails.map((image, index) => {
               const selected = image === mainImage;
@@ -124,8 +124,7 @@ export function PackageDetailView({ id }: { id: string }) {
                     selected ? "ring-2 ring-[#0F3B3A] ring-offset-2" : "hover:opacity-90",
                   )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- package images may be custom URLs or data URLs from the store */}
-                  <img src={image} alt="" className="h-full w-full object-cover" />
+                  <CoverImage src={image} alt="" className="h-full w-full object-cover" />
                 </button>
               );
             })}

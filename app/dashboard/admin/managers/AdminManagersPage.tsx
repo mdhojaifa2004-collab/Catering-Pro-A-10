@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
   Building2,
   CalendarCheck,
   CheckCircle2,
@@ -12,25 +11,24 @@ import {
   MapPin,
   Package,
   Phone,
-  Plus,
   Search,
   Star,
   UserCheck,
   UserX,
 } from "lucide-react";
 import { toast } from "sonner";
-import { authClient } from "@/lib/auth-client";
+import { apiRequest, getAuthToken } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import type { Manager, ManagerStatus } from "@/lib/types";
 import { formatDate, formatMoney } from "@/lib/utils";
 import { Modal } from "@/components/dashboard/shared/Modal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
+import { Avatar } from "@/components/dashboard/shared/Avatar";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { AdminCard, AdminPageHeader, AdminSummaryTile } from "@/components/dashboard/admin/AdminUi";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
-
-const EMPTY_FORM = { name: "", businessName: "", email: "", phone: "" };
 
 interface LiveManagerAccount {
   id: string;
@@ -42,34 +40,22 @@ interface LiveManagerAccount {
   createdAt?: string | null;
 }
 
-async function getAdminToken(): Promise<string | undefined> {
-  const session = await authClient.getSession();
-  const sessionData = session?.data?.session as { token?: string } | undefined;
-  return sessionData?.token;
-}
-
 export default function AdminManagersPage() {
-  const { state, addManager, setManagerStatus } = useStore();
+  const { state, setManagerStatus, refreshWorkspace } = useStore();
   const [liveManagers, setLiveManagers] = useState<LiveManagerAccount[]>([]);
   const [liveState, setLiveState] = useState<"loading" | "ready" | "error">("loading");
   const [updatingLiveId, setUpdatingLiveId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | ManagerStatus>("all");
-  const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [formError, setFormError] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<{ manager: Manager; next: ManagerStatus } | null>(null);
 
   const fetchLiveManagers = useCallback(async (): Promise<LiveManagerAccount[]> => {
-    const token = await getAdminToken();
+    const token = await getAuthToken();
     if (!token) throw new Error("Missing admin session");
-    const response = await fetch("http://localhost:5000/api/admin/managers", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) throw new Error("Failed to load manager accounts");
-    const json = (await response.json()) as { managers?: LiveManagerAccount[] };
-    return Array.isArray(json.managers) ? json.managers : [];
+    const result = await apiRequest<{ managers?: LiveManagerAccount[] }>("/api/admin/managers", { token });
+    if (!result.ok) throw new Error(result.message || "Failed to load manager accounts");
+    return Array.isArray(result.data?.managers) ? result.data.managers : [];
   }, []);
 
   const loadLiveManagers = useCallback(async () => {
@@ -103,24 +89,20 @@ export default function AdminManagersPage() {
   const handleLiveStatusChange = async (managerId: string, nextStatus: "active" | "inactive") => {
     setUpdatingLiveId(managerId);
     try {
-      const token = await getAdminToken();
+      const token = await getAuthToken();
       if (!token) throw new Error("Your admin session has expired. Please sign in again.");
-      const response = await fetch(`http://localhost:5000/api/admin/managers/${managerId}/status`, {
+      const result = await apiRequest(`/api/admin/managers/${managerId}/status`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ status: nextStatus }),
+        token,
+        body: { status: nextStatus },
       });
-      const json = (await response.json().catch(() => ({}))) as { message?: string };
-      if (!response.ok) throw new Error(json.message || "Could not update manager status");
+      if (!result.ok) throw new Error(result.message || "Could not update manager status");
       toast.success(
         nextStatus === "active"
           ? "Manager approved. They can now sign in to the Manager Studio."
           : "Manager deactivated. Their active sessions were signed out.",
       );
-      await loadLiveManagers();
+      await Promise.all([loadLiveManagers(), refreshWorkspace()]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update manager status");
     } finally {
@@ -166,34 +148,16 @@ export default function AdminManagersPage() {
   const activeCount = rows.filter((row) => row.manager.status === "active").length;
   const totalPackages = rows.reduce((sum, row) => sum + row.packagesCount, 0);
 
-  const openAdd = () => {
-    setForm(EMPTY_FORM);
-    setFormError(null);
-    setAddOpen(true);
-  };
-
-  const handleAdd = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-    const result = addManager(form);
-    if (!result.ok) {
-      setFormError(result.error);
-      return;
-    }
-    toast.success(result.message ?? "Catering manager authorized.");
-    setAddOpen(false);
-    setForm(EMPTY_FORM);
-  };
-
-  const handleStatusChange = () => {
+  const handleStatusChange = async () => {
     if (!statusTarget) return;
-    const result = setManagerStatus(statusTarget.manager.id, statusTarget.next);
+    const result = await setManagerStatus(statusTarget.manager.id, statusTarget.next);
     if (!result.ok) {
       toast.error(result.error);
       return;
     }
     toast.success(result.message ?? "Partner status updated.");
     setStatusTarget(null);
+    await loadLiveManagers();
   };
 
   return (
@@ -201,12 +165,6 @@ export default function AdminManagersPage() {
       <AdminPageHeader
         title="Catering Managers"
         subtitle={`${rows.length} catering ${rows.length === 1 ? "partner" : "partners"} on the platform.`}
-        actions={
-          <button type="button" className={ADMIN_STYLES.btnPrimary} onClick={openAdd}>
-            <Plus className="h-4 w-4" />
-            Authorize Manager
-          </button>
-        }
       />
 
       {/* Live manager accounts from Better Auth + MongoDB, including pending applications */}
@@ -358,24 +316,18 @@ export default function AdminManagersPage() {
             theme="admin"
             icon={ChefHat}
             title="No catering managers found"
-            description="Try another search term, or authorize a new partner for the platform."
+            description="Try another search term. New partners appear here after they register from the sign-up page and are approved above."
             action={
-              <>
-                <button
-                  type="button"
-                  className={ADMIN_STYLES.btnSecondary}
-                  onClick={() => {
-                    setQuery("");
-                    setStatusFilter("all");
-                  }}
-                >
-                  Clear filters
-                </button>
-                <button type="button" className={ADMIN_STYLES.btnPrimary} onClick={openAdd}>
-                  <Plus className="h-4 w-4" />
-                  Authorize Manager
-                </button>
-              </>
+              <button
+                type="button"
+                className={ADMIN_STYLES.btnSecondary}
+                onClick={() => {
+                  setQuery("");
+                  setStatusFilter("all");
+                }}
+              >
+                Clear filters
+              </button>
             }
           />
         </div>
@@ -384,11 +336,11 @@ export default function AdminManagersPage() {
           {filtered.map(({ manager, packagesCount, bookingsCount, completedCount }) => (
             <AdminCard key={manager.id} bodyClassName="p-4 sm:p-4">
               <div className="flex items-start gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- manager avatars come from the mock store */}
-                <img
-                  src={manager.avatar || "/images/people/nusrat.jpg"}
-                  alt={manager.name}
-                  className="h-11 w-11 shrink-0 rounded-lg border border-[#E4E8F0] object-cover"
+                <Avatar
+                  src={manager.avatar}
+                  name={manager.name}
+                  size={44}
+                  className="rounded-lg border border-[#E4E8F0]"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
@@ -464,88 +416,6 @@ export default function AdminManagersPage() {
         </div>
       )}
 
-      {/* Authorize manager modal */}
-      <Modal
-        theme="admin"
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        title="Authorize a catering manager"
-        description="Create a partner account. The manager signs in with the demo password until real authentication is connected."
-      >
-        <form onSubmit={handleAdd} className="space-y-4" noValidate>
-          {formError ? (
-            <div className="flex items-start gap-2 rounded-lg border border-[#f1c9c6] bg-[#D0443B0d] px-3 py-2.5 text-[12px] text-[#a32f27]" role="alert">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="mgr-name" className={ADMIN_STYLES.label}>
-                Manager name
-              </label>
-              <input
-                id="mgr-name"
-                value={form.name}
-                onChange={(event) => setForm({ ...form, name: event.target.value })}
-                className={ADMIN_STYLES.input}
-                placeholder="e.g. Farzana Rahman"
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="mgr-business" className={ADMIN_STYLES.label}>
-                Business name
-              </label>
-              <input
-                id="mgr-business"
-                value={form.businessName}
-                onChange={(event) => setForm({ ...form, businessName: event.target.value })}
-                className={ADMIN_STYLES.input}
-                placeholder="e.g. Dhaka Dine Catering"
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="mgr-email" className={ADMIN_STYLES.label}>
-                Email address
-              </label>
-              <input
-                id="mgr-email"
-                type="email"
-                value={form.email}
-                onChange={(event) => setForm({ ...form, email: event.target.value })}
-                className={ADMIN_STYLES.input}
-                placeholder="manager@business.com"
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="mgr-phone" className={ADMIN_STYLES.label}>
-                Phone number
-              </label>
-              <input
-                id="mgr-phone"
-                value={form.phone}
-                onChange={(event) => setForm({ ...form, phone: event.target.value })}
-                className={ADMIN_STYLES.input}
-                placeholder="+880 17xx-xxxxxx"
-                required
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2.5 border-t border-[#E4E8F0] pt-4">
-            <button type="button" className={ADMIN_STYLES.btnSecondary} onClick={() => setAddOpen(false)}>
-              Cancel
-            </button>
-            <button type="submit" className={ADMIN_STYLES.btnPrimary}>
-              <Plus className="h-4 w-4" />
-              Authorize Manager
-            </button>
-          </div>
-        </form>
-      </Modal>
-
       {/* Manager detail modal */}
       <Modal
         theme="admin"
@@ -560,20 +430,19 @@ export default function AdminManagersPage() {
         {viewing ? (
           <div className="space-y-5">
             <div className="relative h-36 overflow-hidden rounded-lg border border-[#E4E8F0]">
-              {/* eslint-disable-next-line @next/next/no-img-element -- business cover may be a custom URL from the mock store */}
-              <img
-                src={viewing.manager.businessImage || "/images/site/chef-plating.jpg"}
+              <CoverImage
+                src={viewing.manager.businessImage}
                 alt={viewing.manager.businessName}
                 className="h-full w-full object-cover"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- manager avatar comes from the mock store */}
-              <img
-                src={viewing.manager.avatar || "/images/people/nusrat.jpg"}
-                alt={viewing.manager.name}
-                className="h-12 w-12 rounded-lg border border-[#E4E8F0] object-cover"
+              <Avatar
+                src={viewing.manager.avatar}
+                name={viewing.manager.name}
+                size={48}
+                className="rounded-lg border border-[#E4E8F0]"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">

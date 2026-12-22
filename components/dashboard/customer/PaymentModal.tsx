@@ -104,9 +104,12 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
     }
 
     setSubmitting(true);
-    // The mock layer has no network call; this short pause shows the processing state.
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    const result = payBooking(booking.id, method, simulateFailure, method === "Card" ? digits.slice(-4) : undefined);
+    const result = await payBooking(
+      booking.id,
+      method,
+      simulateFailure,
+      method === "Card" ? digits.slice(-4) : undefined,
+    );
     setSubmitting(false);
 
     if (!result.ok) {
@@ -251,15 +254,14 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
             />
           </div>
           <p className="mt-1.5 text-[12px] text-[#8d9088]">
-            In demo mode no USSD prompt is sent — the payment is recorded immediately after confirmation.
+            Payment confirmation will be processed securely.
           </p>
         </div>
       ) : null}
 
       {method === "Bank Transfer" ? (
         <div className="rounded-2xl border border-[#E8E2D6] bg-white px-4 py-3.5 text-[13px] leading-relaxed text-[#5c5f57]">
-          Bank transfer details are emailed by the gateway in production. For this demo, confirming records the transfer as a successful payment
-          right away.
+          Bank transfer details are provided by the gateway. Confirming records the transfer as a successful payment.
         </div>
       ) : null}
 
@@ -271,13 +273,13 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
           className="mt-0.5 h-4 w-4 accent-[#C77B58]"
         />
         <span className="text-[12.5px] leading-relaxed text-[#7a7d74]">
-          <span className="font-medium text-[#242722]">Demo option:</span> simulate a declined payment to preview the error state.
+          <span className="font-medium text-[#242722]">Test option:</span> simulate a declined payment to preview the error state.
         </span>
       </label>
 
       <div className="flex items-center gap-2 text-[11.5px] text-[#8d9088]">
         <Lock className="h-3.5 w-3.5 shrink-0" />
-        Demo checkout — no real charge is made and card details never leave your browser.
+        Payments are processed through the CaterPro payment service. Card details are never stored in the browser.
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E8E2D6] pt-4">

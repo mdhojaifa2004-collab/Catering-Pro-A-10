@@ -22,9 +22,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { authClient } from "@/lib/auth-client";
-import type { Booking } from "@/lib/types";
-import { dateParts, greetingForNow } from "@/lib/dashboard";
+import { apiRequest, getAuthToken } from "@/lib/api";
+import type { Booking, CateringPackage } from "@/lib/types";
+import { dateParts, greetingForNow, type MonthPoint } from "@/lib/dashboard";
 import { formatDate, formatMoney, formatNumber, relativeDay } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
@@ -38,8 +38,45 @@ interface DecisionTarget {
   decision: "confirmed" | "rejected";
 }
 
+interface ManagerPipelineStep {
+  key: string;
+  label: string;
+  value: number;
+}
+
+interface ManagerOverviewData {
+  currentManager: {
+    id: string;
+    name: string;
+    businessName: string;
+    avatar: string;
+    status: string;
+    rating: number;
+  } | null;
+  currentUser: { id: string; name: string; email: string; role: string } | null;
+  stats: {
+    packages: number;
+    totalRequests: number;
+    pendingRequests: number;
+    confirmedBookings: number;
+    completedEvents: number;
+    totalRevenue: number;
+    awaitingCount: number;
+    awaitingAmount: number;
+    successfulTransactions: number;
+  };
+  recentRequests: Booking[];
+  upcomingEvents: Booking[];
+  awaitingPayment: Booking[];
+  revenueSeries: MonthPoint[];
+  currentMonthRevenue: number;
+  revenueGrowth: number | null;
+  pipeline: ManagerPipelineStep[];
+  packages: CateringPackage[];
+}
+
 export default function ManagerOverviewPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ManagerOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decisionTarget, setDecisionTarget] = useState<DecisionTarget | null>(null);
@@ -48,8 +85,7 @@ export default function ManagerOverviewPage() {
     async function fetchData() {
       try {
         setLoading(true);
-        const session = await authClient.getSession();
-        const token = (session?.data?.session as any)?.token || localStorage.getItem("better-auth.session_token");
+        const token = await getAuthToken();
 
         if (!token) {
           setError("No authentication token found.");
@@ -57,18 +93,12 @@ export default function ManagerOverviewPage() {
           return;
         }
 
-        const response = await fetch("http://localhost:5000/api/manager/overview", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch manager overview");
+        const result = await apiRequest<ManagerOverviewData>("/api/manager/overview", { token });
+        if (!result.ok || !result.data) {
+          throw new Error(result.message || "Failed to fetch manager overview");
         }
 
-        const result = await response.json();
-        setData(result);
+        setData(result.data);
       } catch (err) {
         setError(err instanceof Error ? err.message : "An error occurred");
       } finally {
@@ -104,27 +134,32 @@ export default function ManagerOverviewPage() {
   if (!data) return null;
 
   const { stats, recentRequests, upcomingEvents, awaitingPayment, revenueSeries, pipeline, currentManager, currentUser } = data;
-  const firstName = (currentManager?.name ?? currentUser?.name ?? "Chef").split(" ")[0];
-  const revenue6m = revenueSeries?.reduce((sum: number, point: any) => sum + point.value, 0) || 0;
+  const firstName = (currentManager?.name || currentUser?.name || "Chef").split(" ")[0];
+  const revenue6m = revenueSeries.reduce((sum, point) => sum + point.value, 0);
   const growth = data.revenueGrowth ?? null;
+  // The API returns pipeline steps as an array; the chart component expects keyed totals.
+  const pipelineStep = (key: string) => pipeline.find((step) => step.key === key)?.value ?? 0;
+  const pipelineCounts = {
+    confirmed: pipelineStep("confirmed"),
+    preparation: pipelineStep("preparation"),
+    inProgress: pipelineStep("in_progress"),
+    completed: pipelineStep("completed"),
+  };
 
   const handleDecision = async () => {
     if (!decisionTarget) return;
     try {
-      const { data: session } = await authClient.getSession();
-      const token = session?.session?.token || localStorage.getItem("better-auth.session_token");
+      const token = await getAuthToken();
+      if (!token) throw new Error("Your session has expired. Please sign in again.");
 
-      const response = await fetch(`http://localhost:5000/api/manager/bookings/${decisionTarget.booking.id}/decision`, {
+      const result = await apiRequest(`/api/manager/bookings/${decisionTarget.booking.id}/decision`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ decision: decisionTarget.decision }),
+        token,
+        body: { decision: decisionTarget.decision },
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to update booking status");
+      if (!result.ok) {
+        throw new Error(result.message || "Failed to update booking status");
       }
 
       toast.success(decisionTarget.decision === "confirmed" ? "Booking accepted." : "Booking rejected.");
@@ -284,11 +319,11 @@ export default function ManagerOverviewPage() {
               </div>
             ) : null}
           </div>
-          <ManagerRevenueChart data={revenueSeries || []} />
+          <ManagerRevenueChart data={revenueSeries} />
         </ManagerCard>
 
         <ManagerCard className="lg:col-span-5" title="Event pipeline" subtitle="Accepted events by current stage">
-          <ManagerPipelineBars pipeline={pipeline || []} />
+          <ManagerPipelineBars pipeline={pipelineCounts} />
           <Link
             href="/dashboard/manager/events"
             className={`${MANAGER_STYLES.btnGhost} mt-4 inline-flex`}
@@ -312,7 +347,7 @@ export default function ManagerOverviewPage() {
             </Link>
           }
         >
-          {(!recentRequests || recentRequests.length === 0) ? (
+          {recentRequests.length === 0 ? (
             <EmptyState
               theme="manager"
               icon={CheckCircle2}
@@ -326,16 +361,16 @@ export default function ManagerOverviewPage() {
             />
           ) : (
             <ul className="space-y-3">
-              {recentRequests.map((booking: any) => {
+              {recentRequests.map((booking) => {
                 return (
-                  <li key={booking._id || booking.id} className="rounded-xl border border-[#E6E2D6] bg-[#FAF8F3] p-4">
+                  <li key={booking.id} className="rounded-xl border border-[#E6E2D6] bg-[#FAF8F3] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-manrope text-[14px] font-bold text-[#253D32]">
                             {booking.customerEmail || "Customer"}
                           </p>
-                          <span className="text-[11.5px] text-[#8a8f88]">{booking.reference || `BK-${booking._id?.slice(-6)}`}</span>
+                          <span className="text-[11.5px] text-[#8a8f88]">{booking.reference || `BK-${booking.id.slice(-6)}`}</span>
                         </div>
                         <p className="mt-0.5 truncate text-[12.5px] text-[#6f756e]">
                           {booking.packageName || "Catering Package"} · {booking.eventType || "Event"}
@@ -367,7 +402,7 @@ export default function ManagerOverviewPage() {
                         <button
                           type="button"
                           className={MANAGER_STYLES.btnDangerSm}
-                          onClick={() => setDecisionTarget({ booking: { ...booking, id: booking._id || booking.id }, decision: "rejected" })}
+                          onClick={() => setDecisionTarget({ booking, decision: "rejected" })}
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Reject
@@ -375,7 +410,7 @@ export default function ManagerOverviewPage() {
                         <button
                           type="button"
                           className={MANAGER_STYLES.btnPrimarySm}
-                          onClick={() => setDecisionTarget({ booking: { ...booking, id: booking._id || booking.id }, decision: "confirmed" })}
+                          onClick={() => setDecisionTarget({ booking, decision: "confirmed" })}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Accept
@@ -400,16 +435,16 @@ export default function ManagerOverviewPage() {
               </Link>
             }
           >
-            {(!upcomingEvents || upcomingEvents.length === 0) ? (
+            {upcomingEvents.length === 0 ? (
               <p className="rounded-xl bg-[#FAF8F3] px-4 py-5 text-center text-[12.5px] text-[#6f756e]">
                 No accepted events are coming up yet. Accept a pending request to add it to your schedule.
               </p>
             ) : (
               <ul className="space-y-3">
-                {upcomingEvents.map((booking: any) => {
+                {upcomingEvents.map((booking) => {
                   const parts = dateParts(booking.eventDate || new Date().toISOString());
                   return (
-                    <li key={booking._id || booking.id} className="flex items-start gap-3">
+                    <li key={booking.id} className="flex items-start gap-3">
                       <span className="flex h-[52px] w-[48px] shrink-0 flex-col items-center justify-center rounded-xl bg-[#253D32] text-white">
                         <span className="font-manrope text-[19px] font-bold leading-none">{parts.day}</span>
                         <span className="mt-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#D69A62]">
@@ -439,21 +474,21 @@ export default function ManagerOverviewPage() {
             title="Awaiting payment"
             subtitle="Completed events the customer has not paid yet"
           >
-            {(!awaitingPayment || awaitingPayment.length === 0) ? (
+            {awaitingPayment.length === 0 ? (
               <p className="rounded-xl bg-[#FAF8F3] px-4 py-4 text-[12.5px] leading-relaxed text-[#6f756e]">
                 All completed events are settled. Nothing is outstanding.
               </p>
             ) : (
               <>
                 <ul className="space-y-2.5">
-                  {awaitingPayment.slice(0, 4).map((booking: any) => (
+                  {awaitingPayment.slice(0, 4).map((booking) => (
                     <li
-                      key={booking._id || booking.id}
+                      key={booking.id}
                       className="flex items-center justify-between gap-3 rounded-xl border border-[#f0dcc0] bg-[#FBF0E2]/70 px-3.5 py-2.5"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-[12.5px] font-semibold text-[#253D32]">
-                          {booking.customerEmail} · {booking.reference || `BK-${booking._id?.slice(-6)}`}
+                          {booking.customerEmail} · {booking.reference || `BK-${booking.id.slice(-6)}`}
                         </p>
                         <p className="mt-0.5 text-[11.5px] text-[#8a6a3f]">
                           Completed {booking.eventDate ? formatDate(booking.eventDate) : ""}

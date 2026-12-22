@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import type { CateringPackage } from "@/lib/types";
 import { cn, formatMoney } from "@/lib/utils";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { PUBLIC_BTN } from "./styles";
 
 /** Short pill label for a category ("Wedding Catering" -> "Wedding"). */
@@ -43,8 +44,7 @@ export function PackageCard({ pkg, categoryName, variant = "featured" }: Package
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[14px] border border-[#E6E1D6] bg-white shadow-[0_2px_12px_rgba(15,59,58,0.06)] transition duration-200 hover:-translate-y-[3px] hover:shadow-[0_8px_24px_rgba(15,59,58,0.1)]">
       <Link href={href} className="relative block h-[200px] w-full overflow-hidden bg-[#EFEAE0]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs or data URLs from the store */}
-        <img
+        <CoverImage
           src={pkg.image}
           alt={pkg.title}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
@@ -101,8 +101,7 @@ export function RelatedPackageCard({ pkg, categoryName }: { pkg: CateringPackage
       className="group block overflow-hidden rounded-[14px] border border-[#E6E1D6] bg-white shadow-[0_2px_12px_rgba(15,59,58,0.06)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,59,58,0.1)]"
     >
       <div className="relative h-[130px] w-full overflow-hidden bg-[#EFEAE0]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs or data URLs from the store */}
-        <img
+        <CoverImage
           src={pkg.image}
           alt={pkg.title}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"

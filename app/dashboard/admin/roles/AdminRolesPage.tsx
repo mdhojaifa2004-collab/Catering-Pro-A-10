@@ -13,7 +13,7 @@ import {
   UserX,
 } from "lucide-react";
 import { toast } from "sonner";
-import { authClient } from "@/lib/auth-client";
+import { apiRequest, getAuthToken } from "@/lib/api";
 import type { Role } from "@/lib/types";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { Avatar } from "@/components/dashboard/shared/Avatar";
@@ -22,8 +22,6 @@ import { Modal } from "@/components/dashboard/shared/Modal";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { AdminCard, AdminPageHeader, AdminSummaryTile } from "@/components/dashboard/admin/AdminUi";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
-
-const API_BASE_URL = "http://localhost:5000";
 
 type AccountStatus = "active" | "pending" | "inactive";
 
@@ -96,12 +94,6 @@ interface RoleUpdateResponse {
   user?: RegisteredUser;
 }
 
-async function getAdminToken(): Promise<string | undefined> {
-  const session = await authClient.getSession();
-  const sessionData = session?.data?.session as { token?: string } | undefined;
-  return sessionData?.token;
-}
-
 function RoleBadge({ role }: { role: Role }) {
   return (
     <span
@@ -142,17 +134,11 @@ export default function AdminRolesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchRegisteredUsers = useCallback(async (): Promise<RegisteredUser[]> => {
-    const token = await getAdminToken();
+    const token = await getAuthToken();
     if (!token) throw new Error("Your admin session has expired. Please sign in again.");
-    const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const json = (await response.json().catch(() => ({}))) as {
-      users?: RegisteredUser[];
-      message?: string;
-    };
-    if (!response.ok) throw new Error(json.message || "Could not load registered users.");
-    return Array.isArray(json.users) ? json.users : [];
+    const result = await apiRequest<{ users?: RegisteredUser[] }>("/api/admin/users", { token });
+    if (!result.ok) throw new Error(result.message || "Could not load registered users.");
+    return Array.isArray(result.data?.users) ? result.data.users : [];
   }, []);
 
   useEffect(() => {
@@ -221,26 +207,23 @@ export default function AdminRolesPage() {
     setActionError(null);
     setUpdatingId(user.id);
     try {
-      const token = await getAdminToken();
+      const token = await getAuthToken();
       if (!token) throw new Error("Your admin session has expired. Please sign in again.");
-      const response = await fetch(`${API_BASE_URL}/api/admin/users/${encodeURIComponent(user.id)}/role`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ role: nextRole }),
-      });
-      const json = (await response.json().catch(() => ({}))) as RoleUpdateResponse;
-      if (!response.ok || !json.ok) throw new Error(json.message || "Could not change this user's role.");
-      if (json.user) {
-        const updated = json.user;
+      const result = await apiRequest<RoleUpdateResponse>(
+        `/api/admin/users/${encodeURIComponent(user.id)}/role`,
+        { method: "PATCH", token, body: { role: nextRole } },
+      );
+      if (!result.ok || !result.data?.ok) {
+        throw new Error(result.message || "Could not change this user's role.");
+      }
+      if (result.data.user) {
+        const updated = result.data.user;
         setUsers((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
       } else {
         setReloadKey((key) => key + 1);
       }
       toast.success(
-        json.message ||
+        result.message ||
           `${user.name}'s role was changed to ${ROLE_LABELS[nextRole]}. Their active sessions were signed out.`,
       );
     } catch (error) {

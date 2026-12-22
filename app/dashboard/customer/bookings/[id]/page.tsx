@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { DashboardLoading } from "@/components/dashboard/shared/States";
 import { CustomerBookingDetail } from "@/components/dashboard/customer/CustomerBookingDetail";
 
-// The detail view sits behind the demo role gate, so it may block on navigation.
+// The detail view sits behind the role gate, so it may block on navigation.
 export const instant = false;
 
 /**

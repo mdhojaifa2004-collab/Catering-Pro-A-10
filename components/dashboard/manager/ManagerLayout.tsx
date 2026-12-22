@@ -9,14 +9,18 @@ import { type AuthUser } from "@/lib/auth-user";
 import { useStore } from "@/lib/store";
 import { formatLongDate } from "@/lib/dashboard";
 import { MANAGER_STYLES } from "../shared/styles";
+import { Avatar } from "../shared/Avatar";
 import { RoleGate } from "../shared/RoleGate";
+import { WorkspaceGate } from "../shared/WorkspaceGate";
 import { MANAGER_NAV_ITEMS, MANAGER_ROOT, ManagerSidebar } from "./ManagerSidebar";
 
 /** Forest + cream manager shell with a sticky contextual header. */
 export function ManagerLayout({ children }: { children: ReactNode }) {
   return (
     <RoleGate role="manager">
-      <ManagerShell>{children}</ManagerShell>
+      <WorkspaceGate theme="manager">
+        <ManagerShell>{children}</ManagerShell>
+      </WorkspaceGate>
     </RoleGate>
   );
 }
@@ -37,7 +41,8 @@ function ManagerShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pageLabel = useCurrentPageLabel(pathname);
   const managerName = currentManager?.name ?? sessionUser?.name ?? currentUser?.name ?? "Manager";
-  const businessName = currentManager?.businessName ?? sessionUser?.businessName ?? "CaterPro Partner";
+  const businessName =
+    currentManager?.businessName || sessionUser?.businessName || currentManager?.name || sessionUser?.name || "Manager Studio";
   const managerAvatar = currentManager?.avatar || sessionUser?.image || currentUser?.avatar || "";
 
   const pendingCount = useMemo(
@@ -107,11 +112,11 @@ function ManagerShell({ children }: { children: ReactNode }) {
                 href="/dashboard/manager/profile"
                 className="group flex items-center gap-2.5 rounded-[10px] border border-transparent py-1 pl-1 pr-1 transition hover:border-[#E6E2D6] hover:bg-white sm:pr-3"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- manager avatar comes from the manager profile */}
-                <img
-                  src={managerAvatar || "/images/people/nusrat.jpg"}
-                  alt={managerName}
-                  className="h-9 w-9 rounded-[10px] border border-[#E6E2D6] object-cover"
+                <Avatar
+                  src={managerAvatar}
+                  name={managerName}
+                  size={36}
+                  className="rounded-[10px] border border-[#E6E2D6]"
                 />
                 <span className="hidden text-left md:block">
                   <span className="block max-w-[140px] truncate font-manrope text-[12.5px] font-bold leading-tight text-[#253D32]">
@@ -130,9 +135,9 @@ function ManagerShell({ children }: { children: ReactNode }) {
         <footer className="mx-auto w-full max-w-[1280px] px-4 pb-6 sm:px-7">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#E6E2D6] pt-4 text-[11.5px] text-[#8a8f88]">
             <span className="inline-flex items-center gap-1 rounded-md bg-[#E8EFEA] px-1.5 py-0.5 font-semibold text-[#3c5a4a]">
-              Demo workspace
+              Live data
             </span>
-            Revenue, events and requests are calculated from local sample data until the CaterPro API is connected.
+            Revenue, events and requests are calculated from your live MongoDB records.
           </p>
         </footer>
       </div>

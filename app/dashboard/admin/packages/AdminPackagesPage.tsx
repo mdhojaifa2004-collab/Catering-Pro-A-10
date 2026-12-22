@@ -18,6 +18,7 @@ import { Modal } from "@/components/dashboard/shared/Modal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { PackageDetails } from "@/components/dashboard/shared/PackageDetails";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { AdminCard, AdminPageHeader, AdminSummaryTile } from "@/components/dashboard/admin/AdminUi";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
@@ -75,8 +76,8 @@ export default function AdminPackagesPage() {
     setStatusFilter("all");
   };
 
-  const changeVisibility = (pkg: CateringPackage, status: "published" | "archived") => {
-    const result = setPackageVisibility(pkg.id, status);
+  const changeVisibility = async (pkg: CateringPackage, status: "published" | "archived") => {
+    const result = await setPackageVisibility(pkg.id, status);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -84,9 +85,9 @@ export default function AdminPackagesPage() {
     toast.success(`${pkg.title} is now ${status === "published" ? "published" : "archived"}.`);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const result = deletePackage(deleteTarget.id);
+    const result = await deletePackage(deleteTarget.id);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -193,8 +194,11 @@ export default function AdminPackagesPage() {
                   <tr key={pkg.id} className="transition hover:bg-[#F8F9FC]">
                     <td className={ADMIN_STYLES.td}>
                       <span className="flex items-center gap-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- covers can be custom URLs from the mock store */}
-                        <img src={pkg.image} alt={pkg.title} className="h-10 w-12 shrink-0 rounded-md border border-[#E4E8F0] object-cover" />
+                        <CoverImage
+                          src={pkg.image}
+                          alt={pkg.title}
+                          className="h-10 w-12 shrink-0 rounded-md border border-[#E4E8F0] object-cover"
+                        />
                         <span className="min-w-0">
                           <span className="block max-w-[210px] truncate text-[12.5px] font-semibold text-[#20263A]">{pkg.title}</span>
                           <span className="flex items-center gap-1 text-[11px] text-[#7a8499]">

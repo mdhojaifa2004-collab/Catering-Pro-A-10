@@ -24,6 +24,7 @@ import { Modal } from "@/components/dashboard/shared/Modal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { PackageDetails } from "@/components/dashboard/shared/PackageDetails";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { ManagerCard, ManagerPageHeader, ManagerSummaryTile } from "@/components/dashboard/manager/ManagerUi";
 import { PackageFormModal } from "@/components/dashboard/manager/PackageFormModal";
@@ -89,8 +90,8 @@ export default function ManagerPackagesPage() {
     setFormOpen(true);
   };
 
-  const changeVisibility = (pkg: CateringPackage, status: "published" | "archived") => {
-    const result = setPackageVisibility(pkg.id, status);
+  const changeVisibility = async (pkg: CateringPackage, status: "published" | "archived") => {
+    const result = await setPackageVisibility(pkg.id, status);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -98,9 +99,9 @@ export default function ManagerPackagesPage() {
     toast.success(`${pkg.title} is now ${status === "published" ? "published" : "archived"}.`);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const result = deletePackage(deleteTarget.id);
+    const result = await deletePackage(deleteTarget.id);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -208,8 +209,7 @@ export default function ManagerPackagesPage() {
               className="flex flex-col overflow-hidden rounded-[14px] border border-[#E6E2D6] bg-white shadow-[0_1px_3px_rgba(37,61,50,0.06)]"
             >
               <div className="relative h-44 w-full bg-[#EFEBE1]">
-                {/* eslint-disable-next-line @next/next/no-img-element -- covers may be custom URLs from the mock store */}
-                <img src={pkg.image} alt={pkg.title} className="h-full w-full object-cover" />
+                <CoverImage src={pkg.image} alt={pkg.title} className="h-full w-full object-cover" />
                 <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#3c5a4a] shadow-sm">
                   {categoryName}
                 </span>

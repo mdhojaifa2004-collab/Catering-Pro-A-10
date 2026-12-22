@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, CheckCircle2, Clock3 } from "lucide-react";
 import { toast } from "sonner";
-import { useSession } from "@/lib/auth-client";
+import { authClient, signIn, signUp, useSession } from "@/lib/auth-client";
 import { destinationForUser } from "@/lib/auth-user";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
@@ -224,6 +224,7 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
     setSubmitting(true);
     try {
       // The role is carried by the dedicated endpoint; the body never sends a role field.
+      // Google users are automatically assigned "customer" role by Better Auth if not specified.
       const response = await fetch(`/api/register/${role}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -276,6 +277,14 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
   const confirmHintId = `${fieldId}-confirm-hint`;
   const passwordDescribedBy = passwordError || passwordGood ? passwordHintId : undefined;
   const confirmDescribedBy = confirmError || confirmGood ? confirmHintId : undefined;
+
+
+ const handleGoogleSignUp = async() =>{
+    const resData = await authClient.signUp.social({
+        provider: 'google'
+    })
+    console.log('after google sign in', resData)
+}
 
   return (
     <AuthShell
@@ -702,9 +711,12 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    toast.info("Google sign-up is not connected yet. Create an account with your email instead.")
-                  }
+                  onClick={async () => {
+                    await authClient.signIn.social({
+                      provider: "google",
+                      callbackURL: "/dashboard",
+                    });
+                  }}
                   className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block)}
                 >
                   <span aria-hidden="true" className="font-bold text-[#4285F4]">

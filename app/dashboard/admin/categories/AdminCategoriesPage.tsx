@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { Modal } from "@/components/dashboard/shared/Modal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { AdminPageHeader, AdminSummaryTile } from "@/components/dashboard/admin/AdminUi";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
 
@@ -69,10 +70,10 @@ export default function AdminCategoriesPage() {
     setFormOpen(true);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-    const result = saveCategory({
+    const result = await saveCategory({
       id: form.id,
       name: form.name,
       description: form.description,
@@ -87,9 +88,9 @@ export default function AdminCategoriesPage() {
     setFormOpen(false);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const result = deleteCategory(deleteTarget.id);
+    const result = await deleteCategory(deleteTarget.id);
     if (!result.ok) {
       toast.error(result.error);
       setDeleteTarget(null);
@@ -149,8 +150,7 @@ export default function AdminCategoriesPage() {
             return (
               <article key={category.id} className="overflow-hidden rounded-lg border border-[#E4E8F0] bg-white">
                 <div className="relative h-32 w-full bg-[#EEF1F8]">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- category images come from the mock store */}
-                  <img src={category.image} alt={category.name} className="h-full w-full object-cover" />
+                  <CoverImage src={category.image} alt={category.name} className="h-full w-full object-cover" />
                   <span className="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-[7px] bg-white/95 text-[#5269B0] shadow-sm">
                     <Icon className="h-4 w-4" />
                   </span>

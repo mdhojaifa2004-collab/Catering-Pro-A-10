@@ -10,7 +10,6 @@ import {
   MapPin,
   Package,
   Phone,
-  RotateCcw,
   Save,
   ShieldCheck,
   Users,
@@ -21,12 +20,11 @@ import { PEOPLE_IMAGES } from "@/lib/dashboard-options";
 import { getAdminOverview } from "@/lib/dashboard";
 import { cn, formatDate } from "@/lib/utils";
 import { Avatar } from "@/components/dashboard/shared/Avatar";
-import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { AdminCard, AdminPageHeader } from "@/components/dashboard/admin/AdminUi";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
 
 export default function AdminProfilePage() {
-  const { state, currentUser, updateProfile, logout, resetDemo } = useStore();
+  const { state, currentUser, updateProfile, logout } = useStore();
   const overview = getAdminOverview(state);
 
   const [form, setForm] = useState(() => ({
@@ -36,7 +34,6 @@ export default function AdminProfilePage() {
     avatar: currentUser?.avatar ?? "",
   }));
   const [error, setError] = useState<string | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
 
   const resetForm = () => {
     setForm({
@@ -48,14 +45,14 @@ export default function AdminProfilePage() {
     setError(null);
   };
 
-  const handleSave = (event: FormEvent<HTMLFormElement>) => {
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
     if (!form.name.trim()) {
       setError("Full name is required.");
       return;
     }
-    const result = updateProfile({
+    const result = await updateProfile({
       name: form.name.trim(),
       phone: form.phone.trim(),
       address: form.address.trim(),
@@ -66,12 +63,7 @@ export default function AdminProfilePage() {
       toast.error(result.error);
       return;
     }
-    toast.success("Profile updated successfully.");
-  };
-
-  const handleResetDemo = () => {
-    resetDemo();
-    toast.success("Demo data restored. Sign in again to continue.");
+    toast.success(result.message ?? "Profile updated successfully.");
   };
 
   const handleLogout = () => {
@@ -81,7 +73,7 @@ export default function AdminProfilePage() {
 
   return (
     <div>
-      <AdminPageHeader title="My Profile" subtitle="Manage your administrator account details and demo workspace." />
+      <AdminPageHeader title="My Profile" subtitle="Manage your administrator account details." />
 
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Profile summary */}
@@ -140,7 +132,7 @@ export default function AdminProfilePage() {
 
         {/* Edit form + session tools */}
         <div className="space-y-4 lg:col-span-8">
-          <AdminCard title="Edit profile" subtitle="Changes are saved to the local demo store on this browser.">
+          <AdminCard title="Edit profile" subtitle="Changes are saved to your account in MongoDB.">
             <form onSubmit={handleSave} className="space-y-5" noValidate>
               {error ? (
                 <div className="flex items-start gap-2 rounded-lg border border-[#f1c9c6] bg-[#D0443B0d] px-3 py-2.5 text-[12px] text-[#a32f27]" role="alert">
@@ -241,7 +233,7 @@ export default function AdminProfilePage() {
             </form>
           </AdminCard>
 
-          <AdminCard title="Session & demo data" subtitle="Authentication is still local to this browser until BetterAuth and the API are wired up.">
+          <AdminCard title="Session tools">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[12.5px] font-semibold text-[#20263A]">Sign out of this device</p>
@@ -252,37 +244,9 @@ export default function AdminProfilePage() {
                 Sign out
               </button>
             </div>
-            <div className="mt-4 flex flex-col gap-3 border-t border-[#EEF1F6] pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#20263A]">Reset demo data</p>
-                <p className="mt-0.5 text-[12px] text-[#6B7488]">
-                  Restores all seed customers, partners, packages, bookings and transactions. Any changes made in this browser are lost.
-                </p>
-              </div>
-              <button type="button" className={ADMIN_STYLES.btnDanger} onClick={() => setResetOpen(true)}>
-                <RotateCcw className="h-4 w-4" />
-                Reset demo data
-              </button>
-            </div>
           </AdminCard>
         </div>
       </div>
-
-      <ConfirmDialog
-        theme="admin"
-        open={resetOpen}
-        onOpenChange={setResetOpen}
-        title="Reset all demo data?"
-        description={
-          <>
-            This restores every record to its original seed value and signs you out. Any packages, categories, bookings or profile changes you
-            made in this browser will be permanently lost.
-          </>
-        }
-        confirmLabel="Reset everything"
-        tone="danger"
-        onConfirm={handleResetDemo}
-      />
     </div>
   );
 }

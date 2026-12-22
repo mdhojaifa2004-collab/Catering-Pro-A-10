@@ -243,9 +243,12 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
 
         <button
           type="button"
-          onClick={() =>
-            toast.info("Google sign-in is not connected yet. Use your email and password instead.")
-          }
+          onClick={async () => {
+            await authClient.signIn.social({
+              provider: "google",
+              callbackURL: "/dashboard",
+            });
+          }}
           className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block)}
         >
           <span aria-hidden="true" className="font-bold text-[#4285F4]">

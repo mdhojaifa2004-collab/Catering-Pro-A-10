@@ -10,7 +10,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -23,12 +22,11 @@ import { PEOPLE_IMAGES } from "@/lib/dashboard-options";
 import { getCustomerOverview } from "@/lib/dashboard";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { Avatar } from "@/components/dashboard/shared/Avatar";
-import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { CustomerPageHeader, CustomerPanel } from "@/components/dashboard/customer/CustomerUi";
 import { CUSTOMER_STYLES } from "@/components/dashboard/shared/styles";
 
 export default function CustomerProfilePage() {
-  const { state, currentUser, updateProfile, logout, resetDemo } = useStore();
+  const { state, currentUser, updateProfile, logout } = useStore();
   const overview = getCustomerOverview(state, currentUser?.id ?? "");
 
   const [form, setForm] = useState(() => ({
@@ -38,7 +36,6 @@ export default function CustomerProfilePage() {
     avatar: currentUser?.avatar ?? "",
   }));
   const [error, setError] = useState<string | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
 
   const resetForm = () => {
     setForm({
@@ -50,7 +47,7 @@ export default function CustomerProfilePage() {
     setError(null);
   };
 
-  const handleSave = (event: FormEvent<HTMLFormElement>) => {
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
     if (!form.name.trim()) {
@@ -61,7 +58,7 @@ export default function CustomerProfilePage() {
       setError("Add a reachable phone number so your caterer can contact you.");
       return;
     }
-    const result = updateProfile({
+    const result = await updateProfile({
       name: form.name.trim(),
       phone: form.phone.trim(),
       address: form.address.trim(),
@@ -72,12 +69,7 @@ export default function CustomerProfilePage() {
       toast.error(result.error);
       return;
     }
-    toast.success("Profile updated. Your catering partners will see the new details.");
-  };
-
-  const handleResetDemo = () => {
-    resetDemo();
-    toast.success("Demo data restored. Sign in again to continue.");
+    toast.success(result.message ?? "Profile updated. Your catering partners will see the new details.");
   };
 
   const handleLogout = () => {
@@ -176,11 +168,10 @@ export default function CustomerProfilePage() {
           <div className="mt-4 rounded-2xl border border-dashed border-[#DDD6C8] px-4 py-3.5 text-[12px] leading-relaxed text-[#8d9088]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#5c5f57]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#727C58]" />
-              Your details stay on this device
+              Your details are stored securely
             </span>
             <p className="mt-1">
-              Until sign-in is connected to the CaterPro API, your profile is stored only in this browser&apos;s local
-              data.
+              Your profile is saved to your CaterPro account in MongoDB and shared only with the caterer when you book.
             </p>
           </div>
         </div>
@@ -304,7 +295,7 @@ export default function CustomerProfilePage() {
             </form>
           </CustomerPanel>
 
-          <CustomerPanel title="Account & security" subtitle="Sign-in is local to this browser until the auth API is connected.">
+          <CustomerPanel title="Account & security" subtitle="Your session is protected by Better Auth.">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#727C5822] text-[#4f5a38]">
@@ -313,33 +304,13 @@ export default function CustomerProfilePage() {
                 <div>
                   <p className="text-[13.5px] font-medium text-[#242722]">Signed in as {currentUser?.email}</p>
                   <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#7a7d74]">
-                    Demo password: <span className="font-medium text-[#5c5f57]">demo1234</span>. Real passwords, email
-                    verification and session limits arrive with the auth service.
+                    Your account uses email and password sign-in with a secure server session.
                   </p>
                 </div>
               </div>
               <button type="button" className={CUSTOMER_STYLES.btnOutlineSm} onClick={handleLogout}>
                 <LogOut className="h-4 w-4" />
                 Sign out
-              </button>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 border-t border-[#EFEAE0] pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#C77B5822] text-[#a4543a]">
-                  <RotateCcw className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-[13.5px] font-medium text-[#242722]">Reset demo data</p>
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#7a7d74]">
-                    Restores the original sample customers, packages, bookings and payments. Changes made in this
-                    browser are lost and you will be signed out.
-                  </p>
-                </div>
-              </div>
-              <button type="button" className={CUSTOMER_STYLES.btnDangerSm} onClick={() => setResetOpen(true)}>
-                <RotateCcw className="h-4 w-4" />
-                Reset demo data
               </button>
             </div>
           </CustomerPanel>
@@ -357,21 +328,6 @@ export default function CustomerProfilePage() {
         </div>
       </div>
 
-      <ConfirmDialog
-        theme="customer"
-        open={resetOpen}
-        onOpenChange={setResetOpen}
-        title="Reset all demo data?"
-        description={
-          <>
-            Every customer, package, booking and payment returns to its original sample value, and you will be signed
-            out. This can&apos;t be undone.
-          </>
-        }
-        confirmLabel="Reset everything"
-        tone="danger"
-        onConfirm={handleResetDemo}
-      />
     </div>
   );
 }

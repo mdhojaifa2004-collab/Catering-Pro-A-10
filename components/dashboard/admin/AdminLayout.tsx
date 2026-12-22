@@ -20,13 +20,16 @@ import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { getAdminOverview, getUserById } from "@/lib/dashboard";
 import { Avatar } from "../shared/Avatar";
 import { RoleGate } from "../shared/RoleGate";
+import { WorkspaceGate } from "../shared/WorkspaceGate";
 import { ADMIN_NAV_ITEMS, ADMIN_ROOT, AdminSidebar } from "./AdminSidebar";
 
 /** Enterprise admin shell: navy sidebar + top bar with global search, alerts and profile. */
 export function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <RoleGate role="admin">
-      <AdminShell>{children}</AdminShell>
+      <WorkspaceGate theme="admin">
+        <AdminShell>{children}</AdminShell>
+      </WorkspaceGate>
     </RoleGate>
   );
 }
@@ -343,10 +346,7 @@ function AdminShell({ children }: { children: ReactNode }) {
 
         <footer className="mx-auto w-full max-w-[1320px] px-4 pb-5 sm:px-6">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#E4E8F0] pt-4 text-[11px] text-[#8a93a6]">
-            <span className="inline-flex items-center gap-1 rounded bg-[#EEF1F8] px-1.5 py-0.5 font-medium text-[#4b5a86]">
-              Local demo data
-            </span>
-            Figures are derived from the browser mock store until the CaterPro API is connected.
+            &copy; {new Date().getFullYear()} CaterPro Inc. All rights reserved.
           </p>
         </footer>
       </div>

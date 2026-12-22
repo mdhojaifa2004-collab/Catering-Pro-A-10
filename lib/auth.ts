@@ -24,6 +24,13 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  socialProviders: {
+        google: { 
+            clientId: process.env.BETTER_AUTH_GOOGLE_CLIENT_ID as string, 
+            clientSecret: process.env.BETTER_AUTH_GOOGLE_CLIENT_SECRET as string, 
+        }, 
+    },
+
   user: {
     additionalFields: {
       // Public sign-ups always start as customers. Privileged roles are only

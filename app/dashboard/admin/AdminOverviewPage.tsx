@@ -17,19 +17,21 @@ import {
   Users,
   Loader2,
 } from "lucide-react";
+import type { MonthPoint, StatusSlice } from "@/lib/dashboard";
 import {
   formatLongDate,
   greetingForNow,
 } from "@/lib/dashboard";
-import { daysUntil, formatDate, formatMoney, formatNumber, monthKey, toISODate } from "@/lib/utils";
-import type { PaymentMethod } from "@/lib/types";
+import { formatDate, formatMoney, formatNumber } from "@/lib/utils";
+import type { Booking, PackageStatus, PaymentMethod, Transaction } from "@/lib/types";
 import { Avatar } from "@/components/dashboard/shared/Avatar";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
 import { AdminCard, AdminPageHeader, AdminStatCard } from "@/components/dashboard/admin/AdminUi";
 import { BookingBarChart, RevenueAreaChart, StatusDonut } from "@/components/dashboard/admin/AdminCharts";
 import { ADMIN_STYLES } from "@/components/dashboard/shared/styles";
-import { authClient } from "@/lib/auth-client";
+import { apiRequest, getAuthToken } from "@/lib/api";
 
 const METHOD_ICONS: Record<PaymentMethod, typeof CreditCard> = {
   Card: CreditCard,
@@ -38,52 +40,133 @@ const METHOD_ICONS: Record<PaymentMethod, typeof CreditCard> = {
   "Bank Transfer": Landmark,
 };
 
+interface OverviewCustomer {
+  id: string;
+  name: string;
+  email: string;
+  avatar: string;
+  status: string;
+  joinedAt: string;
+}
+
+interface OverviewManager {
+  id: string;
+  businessName: string;
+  name: string;
+  email: string;
+  status: string;
+  createdAt: string;
+}
+
+interface OverviewPackage {
+  id: string;
+  title: string;
+  categoryId: string;
+  pricePerPerson: number;
+  image: string;
+  status: PackageStatus;
+}
+
+interface PopularPackageRow {
+  pkg: { id: string; title: string; image: string; categoryId: string };
+  bookingsCount: number;
+  managerName: string;
+}
+
+interface OverviewSummary {
+  successfulTransactions: number;
+  pendingTransactions: number;
+  failedTransactions: number;
+  refundedTransactions: number;
+  averageBookingValue: number;
+  activeManagers: number;
+  publishedPackages: number;
+}
+
+interface AdminOverviewResponse {
+  stats: {
+    customers: number;
+    managers: number;
+    packages: number;
+    totalBookings: number;
+    completedEvents: number;
+    revenueReceived: number;
+  };
+  customers?: OverviewCustomer[];
+  managers?: OverviewManager[];
+  packages?: OverviewPackage[];
+  bookings?: Booking[];
+  transactions?: Transaction[];
+  recentTransactions?: Transaction[];
+  revenueSeries?: MonthPoint[];
+  bookingSeries?: MonthPoint[];
+  statusCounts?: Record<string, number>;
+  popularPackages?: PopularPackageRow[];
+  summary?: OverviewSummary;
+}
+
+interface AdminOverviewData {
+  stats: AdminOverviewResponse["stats"];
+  customers: OverviewCustomer[];
+  managers: OverviewManager[];
+  packages: OverviewPackage[];
+  bookings: Booking[];
+  transactions: Transaction[];
+  revenueSeries: MonthPoint[];
+  bookingSeries: MonthPoint[];
+  statusDistribution: StatusSlice[];
+  popularPackages: PopularPackageRow[];
+  recentBookings: Booking[];
+  recentTransactions: Transaction[];
+  awaitingPayment: Booking[];
+  summary: OverviewSummary;
+}
+
 export default function AdminOverviewPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchData() {
       try {
-        const session = await authClient.getSession();
-        const token = (session?.data?.session as any)?.token || localStorage.getItem("better-auth.session_token");
+        const token = await getAuthToken();
+        const result = await apiRequest<AdminOverviewResponse>("/api/admin/overview", { token });
+        if (!result.ok || !result.data) {
+          throw new Error(result.message || "Failed to load admin overview");
+        }
+        const json = result.data;
+        const bookings = json.bookings ?? [];
 
-        const response = await fetch("http://localhost:5000/api/admin/overview", {
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-          },
-        });
-
-        if (!response.ok) throw new Error("Failed to fetch data");
-        const json = await response.json();
-
-        const overview = {
+        const overview: AdminOverviewData = {
           stats: json.stats,
-          customers: json.customers || [],
-          managers: json.managers || [],
-          packages: json.packages || [],
-          bookings: json.bookings || [],
-          transactions: [],
-          revenueSeries: [],
-          bookingSeries: [],
-          statusDistribution: Object.entries(json.statusCounts || {}).map(([key, value]) => ({
+          customers: json.customers ?? [],
+          managers: json.managers ?? [],
+          packages: json.packages ?? [],
+          bookings,
+          transactions: json.transactions ?? [],
+          revenueSeries: json.revenueSeries ?? [],
+          bookingSeries: json.bookingSeries ?? [],
+          statusDistribution: Object.entries(json.statusCounts ?? {}).map(([key, value]) => ({
             key,
-            label: key === "in_progress" ? "In Progress" : (key as string).charAt(0).toUpperCase() + (key as string).slice(1),
+            label:
+              key === "in_progress"
+                ? "In Progress"
+                : key.charAt(0).toUpperCase() + key.slice(1),
             value,
           })),
-          popularPackages: json.popularPackages || [],
-          recentBookings: json.bookings || [],
-          recentTransactions: [],
-          awaitingPayment: (json.bookings || []).filter((b: any) => b.paymentStatus === 'unpaid'),
-          summary: {
-            successfulTransactions: (json.bookings || []).filter((b: any) => b.paymentStatus === 'paid').length,
+          popularPackages: json.popularPackages ?? [],
+          recentBookings: bookings,
+          recentTransactions: json.recentTransactions ?? [],
+          awaitingPayment: bookings.filter((booking) => booking.paymentStatus === "unpaid"),
+          summary: json.summary ?? {
+            successfulTransactions: 0,
             pendingTransactions: 0,
             failedTransactions: 0,
             refundedTransactions: 0,
-            averageBookingValue: json.stats.totalBookings > 0 ? json.stats.revenueReceived / json.stats.totalBookings : 0,
-            activeManagers: (json.managers || []).filter((m: any) => m.status === 'active').length,
-            publishedPackages: (json.packages || []).filter((p: any) => p.status === 'published').length,
+            averageBookingValue: 0,
+            activeManagers: 0,
+            publishedPackages: 0,
           },
         };
 
@@ -91,7 +174,7 @@ export default function AdminOverviewPage() {
         setLoading(false);
       } catch (err) {
         console.error(err);
-        setError("Error loading dashboard data. Please ensure backend is running.");
+        setError(err instanceof Error ? err.message : "Error loading dashboard data.");
         setLoading(false);
       }
     }
@@ -106,10 +189,10 @@ export default function AdminOverviewPage() {
     );
   }
 
-  if (error) {
+  if (error || !data) {
     return (
       <div className="p-8 text-center">
-        <p className="text-red-500 font-semibold">{error}</p>
+        <p className="text-red-500 font-semibold">{error ?? "Error loading dashboard data."}</p>
         <button
           onClick={() => window.location.reload()}
           className="mt-4 rounded bg-[#5269B0] px-4 py-2 text-white text-sm font-medium"
@@ -152,7 +235,7 @@ export default function AdminOverviewPage() {
         <AdminStatCard
           label="Total Registered Customers"
           value={formatNumber(stats.customers)}
-          hint={`${data.customers.filter((u: any) => u.status === 'active').length} active`}
+          hint={`${data.customers.filter((u) => u.status === 'active').length} active`}
           icon={Users}
           tone="blue"
         />
@@ -173,7 +256,7 @@ export default function AdminOverviewPage() {
         <AdminStatCard
           label="Total Bookings"
           value={formatNumber(stats.totalBookings)}
-          hint={`${data.recentBookings.filter((b: any) => b.status === 'pending').length} pending`}
+          hint={`${data.recentBookings.filter((b) => b.status === 'pending').length} pending`}
           icon={CalendarCheck}
           tone="amber"
         />
@@ -233,11 +316,14 @@ export default function AdminOverviewPage() {
             <p className="py-6 text-center text-[12.5px] text-[#6B7488]">No packages yet.</p>
           ) : (
             <ul className="space-y-3">
-              {data.popularPackages.map(({ pkg, bookingsCount, managerName }: any, index: number) => (
+              {data.popularPackages.map(({ pkg, bookingsCount, managerName }, index: number) => (
                 <li key={pkg.id || index} className="flex items-center gap-3">
                   <span className="w-4 shrink-0 text-[11px] font-bold text-[#9aa3b5]">{index + 1}</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={pkg.image} alt={pkg.title} className="h-10 w-10 shrink-0 rounded-md border border-[#E4E8F0] object-cover" />
+                  <CoverImage
+                    src={pkg.image}
+                    alt={pkg.title}
+                    className="h-10 w-10 shrink-0 rounded-md border border-[#E4E8F0] object-cover"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[12.5px] font-semibold text-[#20263A]">{pkg.title}</p>
                     <p className="truncate text-[11px] text-[#6B7488]">{managerName}</p>
@@ -284,9 +370,9 @@ export default function AdminOverviewPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.recentBookings.map((booking: any) => {
-                    const customer = data.customers.find((c: any) => c.id === booking.customerId || c.email === booking.customerId);
-                    const pkg = data.packages.find((p: any) => p.id === booking.packageId);
+                  {data.recentBookings.map((booking) => {
+                    const customer = data.customers.find((c) => c.id === booking.customerId || c.email === booking.customerId);
+                    const pkg = data.packages.find((p) => p.id === booking.packageId);
                     return (
                       <tr key={booking.id} className="transition hover:bg-[#F8F9FC]">
                         <td className={`${ADMIN_STYLES.td} font-semibold`}>{booking.reference}</td>
@@ -333,9 +419,9 @@ export default function AdminOverviewPage() {
             <p className="py-6 text-center text-[12.5px] text-[#6B7488]">No transactions recorded yet.</p>
           ) : (
             <ul className="divide-y divide-[#EEF1F6]">
-              {data.recentTransactions.map((transaction: any) => {
+              {data.recentTransactions.map((transaction) => {
                 const Icon = METHOD_ICONS[transaction.method as PaymentMethod] ?? Banknote;
-                const customer = data.customers.find((c: any) => c.id === transaction.customerId);
+                const customer = data.customers.find((c) => c.id === transaction.customerId);
                 return (
                   <li key={transaction.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[#EEF1F8] text-[#5269B0]">
@@ -365,7 +451,7 @@ export default function AdminOverviewPage() {
           <span className="font-semibold text-[#9a5f0a]">
             {data.awaitingPayment.length} {data.awaitingPayment.length === 1 ? "booking is" : "bookings are"} awaiting payment
           </span>{" "}
-          totalling {formatMoney(data.awaitingPayment.reduce((sum: number, booking: any) => sum + booking.totalAmount, 0))}.
+          totalling {formatMoney(data.awaitingPayment.reduce((sum, booking) => sum + booking.totalAmount, 0))}.
         </p>
       ) : null}
     </div>

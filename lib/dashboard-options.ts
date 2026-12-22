@@ -1,7 +1,7 @@
 import type { Category } from "./types";
 
 /**
- * Static demo options (image paths and menu categories) used by the dashboard
+ * Static dashboard options (image paths and menu categories) used by the dashboard
  * forms. All paths point to images that already exist in `public/images`.
  */
 

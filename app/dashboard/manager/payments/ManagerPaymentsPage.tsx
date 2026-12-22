@@ -25,6 +25,7 @@ import { cn, formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib
 import { Modal } from "@/components/dashboard/shared/Modal";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
+import { Avatar } from "@/components/dashboard/shared/Avatar";
 import { ManagerCard, ManagerPageHeader, ManagerStatCard } from "@/components/dashboard/manager/ManagerUi";
 import { ManagerMonthlyBars } from "@/components/dashboard/manager/ManagerCharts";
 import { ManagerBookingModal } from "@/components/dashboard/manager/ManagerBookingModal";
@@ -419,11 +420,11 @@ export default function ManagerPaymentsPage() {
                       </td>
                       <td className={MANAGER_STYLES.td}>
                         <div className="flex items-center gap-2.5">
-                          {/* eslint-disable-next-line @next/next/no-img-element -- customer avatars come from the mock store */}
-                          <img
-                            src={customer?.avatar || "/images/people/rafiq.jpg"}
-                            alt={customer?.name ?? "Customer"}
-                            className="h-8 w-8 shrink-0 rounded-lg border border-[#E6E2D6] object-cover"
+                          <Avatar
+                            src={customer?.avatar}
+                            name={customer?.name ?? "Customer"}
+                            size={32}
+                            className="rounded-lg border border-[#E6E2D6]"
                           />
                           <div className="min-w-0">
                             <p className="font-medium leading-tight text-[#252923]">
@@ -547,8 +548,7 @@ export default function ManagerPaymentsPage() {
 
             <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-relaxed text-[#8a8f88]">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              This receipt is generated from local demo data. Settlement, refunds and payouts will connect to the
-              platform payment API in production.
+              This receipt is generated from the saved payment record for this booking.
             </p>
           </div>
         ) : null}

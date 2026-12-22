@@ -21,6 +21,7 @@ import { cn, formatDate, formatDateTime, formatMoney, isAwaitingPayment } from "
 import { Modal } from "@/components/dashboard/shared/Modal";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { PaymentModal } from "@/components/dashboard/customer/PaymentModal";
 import { CustomerPageHeader, CustomerPanel, CustomerStatCard } from "@/components/dashboard/customer/CustomerUi";
 import { CUSTOMER_STYLES } from "@/components/dashboard/shared/styles";
@@ -151,9 +152,8 @@ export default function CustomerPaymentsPage() {
                   className="flex flex-col gap-3 rounded-2xl border border-[#e4c4b6] bg-[#C77B5810] p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs from the mock store */}
-                    <img
-                      src={pkg?.image ?? "/images/packages/grand-buffet.jpg"}
+                    <CoverImage
+                      src={pkg?.image}
                       alt={pkg?.title ?? "Catering package"}
                       className="h-14 w-16 shrink-0 rounded-xl object-cover"
                     />
@@ -341,7 +341,7 @@ export default function CustomerPaymentsPage() {
       {awaiting.length > 0 && transactions.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-[12.5px] text-[#7a7d74]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#727C58]" />
-          Payments are processed in demo mode — no real charge is ever made.
+          Completed events become payable once your caterer marks them completed.
         </p>
       ) : null}
 
@@ -427,8 +427,7 @@ function ReceiptBody({ transaction, booking }: { transaction: Transaction; booki
 
       <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-relaxed text-[#8d9088]">
         <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        This is a demo receipt generated from local browser data. Keep it for your records once real payments are
-        enabled.
+        This receipt was generated from your saved payment record. Keep it for your records.
       </p>
     </div>
   );

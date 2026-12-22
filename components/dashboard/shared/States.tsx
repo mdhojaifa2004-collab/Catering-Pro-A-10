@@ -88,7 +88,7 @@ export function EmptyState({ theme, icon: Icon, title, description, action, tone
   );
 }
 
-/** Full-screen loading view shown while the mock store hydrates. */
+/** Full-screen loading view shown while the workspace store loads data. */
 export function GateLoader({ theme, label = "Loading workspace…" }: { theme: DashboardTheme; label?: string }) {
   const t = THEME[theme];
   return (

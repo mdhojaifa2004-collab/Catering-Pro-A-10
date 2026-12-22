@@ -16,7 +16,6 @@ import {
   Package,
   PartyPopper,
   Phone,
-  RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -29,14 +28,13 @@ import { BUSINESS_IMAGES, PEOPLE_IMAGES, RESPONSE_TIME_OPTIONS } from "@/lib/das
 import { getManagerOverview } from "@/lib/dashboard";
 import { cn, formatDate, formatMoney, formatNumber } from "@/lib/utils";
 import { Avatar } from "@/components/dashboard/shared/Avatar";
-import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { ManagerCard, ManagerPageHeader } from "@/components/dashboard/manager/ManagerUi";
 import { MANAGER_STYLES } from "@/components/dashboard/shared/styles";
 
 const PHONE_PATTERN = /^[0-9+\-\s()]{6,}$/;
 
 export default function ManagerProfilePage() {
-  const { state, currentManager, currentUser, updateManagerProfile, logout, resetDemo } = useStore();
+  const { state, currentManager, currentUser, updateManagerProfile, logout } = useStore();
   const managerId = currentManager?.id ?? "";
   const overview = getManagerOverview(state, managerId);
 
@@ -52,7 +50,6 @@ export default function ManagerProfilePage() {
     businessImage: currentManager?.businessImage ?? BUSINESS_IMAGES[0],
   }));
   const [error, setError] = useState<string | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
 
   if (!currentManager) return null;
 
@@ -79,7 +76,7 @@ export default function ManagerProfilePage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSave = (event: FormEvent<HTMLFormElement>) => {
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
 
@@ -112,7 +109,7 @@ export default function ManagerProfilePage() {
       return;
     }
 
-    const result = updateManagerProfile({
+    const result = await updateManagerProfile({
       name: form.name.trim(),
       phone: form.phone.trim(),
       businessName: form.businessName.trim(),
@@ -129,17 +126,12 @@ export default function ManagerProfilePage() {
       toast.error(result.error);
       return;
     }
-    toast.success("Business profile saved. Customers will see the updated details.");
+    toast.success(result.message ?? "Business profile saved. Customers will see the updated details.");
   };
 
   const handleLogout = () => {
     logout();
     toast.success("Signed out of the manager studio.");
-  };
-
-  const handleResetDemo = () => {
-    resetDemo();
-    toast.success("Demo data restored. Sign in again to continue.");
   };
 
   const displayName = form.name.trim() || currentManager.name;
@@ -164,7 +156,7 @@ export default function ManagerProfilePage() {
         <div className="space-y-5 lg:col-span-4">
           <div className="overflow-hidden rounded-2xl bg-[#253D32] text-[#F5F3ED] shadow-[0_18px_45px_rgba(37,61,50,0.18)]">
             <div className="relative h-36 w-full bg-[#1b2d25]">
-              {/* eslint-disable-next-line @next/next/no-img-element -- business covers may be saved values from the mock store */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- business covers may be saved values from MongoDB */}
               <img
                 src={form.businessImage || BUSINESS_IMAGES[0]}
                 alt={displayBusiness}
@@ -296,11 +288,10 @@ export default function ManagerProfilePage() {
           <div className="rounded-xl border border-dashed border-[#DAD5C7] px-4 py-3.5 text-[12px] leading-relaxed text-[#8a8f88]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#5c625b]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#253D32]" />
-              Stored on this device for the demo
+              Saved to your account
             </span>
             <p className="mt-1">
-              Your business details are saved to this browser&apos;s local data until the manager profile API is
-              connected. Customers see these details on their bookings.
+              Your business details are saved in MongoDB. Customers see these details on their bookings.
             </p>
           </div>
         </div>
@@ -558,7 +549,7 @@ export default function ManagerProfilePage() {
 
           <ManagerCard
             title="Account & security"
-            subtitle="Sign-in is local to this browser until the auth API is connected."
+            subtitle="Your session is protected by Better Auth."
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
@@ -570,33 +561,13 @@ export default function ManagerProfilePage() {
                     Signed in as {currentUser?.email ?? currentManager.email}
                   </p>
                   <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#6f756e]">
-                    Demo password: <span className="font-semibold text-[#4c514b]">demo1234</span>. Real passwords,
-                    email verification and session limits arrive with the auth service.
+                    Your account uses email and password sign-in with a secure server session.
                   </p>
                 </div>
               </div>
               <button type="button" className={MANAGER_STYLES.btnOutlineSm} onClick={handleLogout}>
                 <LogOut className="h-4 w-4" />
                 Sign out
-              </button>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 border-t border-[#EFEBE1] pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#C0392B14] text-[#C0392B]">
-                  <RotateCcw className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="font-manrope text-[13.5px] font-bold text-[#253D32]">Reset demo data</p>
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#6f756e]">
-                    Restores the original sample customers, packages, bookings and payments. Changes made in this
-                    browser are lost and you will be signed out.
-                  </p>
-                </div>
-              </div>
-              <button type="button" className={MANAGER_STYLES.btnDangerSm} onClick={() => setResetOpen(true)}>
-                <RotateCcw className="h-4 w-4" />
-                Reset demo data
               </button>
             </div>
           </ManagerCard>
@@ -620,21 +591,6 @@ export default function ManagerProfilePage() {
         </div>
       </div>
 
-      <ConfirmDialog
-        theme="manager"
-        open={resetOpen}
-        onOpenChange={setResetOpen}
-        title="Reset all demo data?"
-        description={
-          <>
-            Every customer, package, booking and payment returns to its original sample value, and you will be signed
-            out. This can&apos;t be undone.
-          </>
-        }
-        confirmLabel="Reset everything"
-        tone="danger"
-        onConfirm={handleResetDemo}
-      />
     </div>
   );
 }

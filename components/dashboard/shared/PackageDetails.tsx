@@ -2,6 +2,7 @@ import { CheckCircle2, MapPin, Star, Users, UtensilsCrossed } from "lucide-react
 import type { CateringPackage } from "@/lib/types";
 import type { DashboardTheme } from "@/lib/dashboard";
 import { cn, formatMoney } from "@/lib/utils";
+import { CoverImage } from "./CoverImage";
 
 const T = {
   admin: {
@@ -68,8 +69,7 @@ export function PackageDetails({ theme, pkg, categoryName, managerName, chips }:
   const t = T[theme];
   return (
     <div className="space-y-4">
-      {/* eslint-disable-next-line @next/next/no-img-element -- covers can be custom URLs saved in the mock store */}
-      <img src={pkg.image} alt={pkg.title} className={t.image} />
+      <CoverImage src={pkg.image} alt={pkg.title} className={t.image} />
 
       <div>
         <div className="flex flex-wrap items-center gap-2">

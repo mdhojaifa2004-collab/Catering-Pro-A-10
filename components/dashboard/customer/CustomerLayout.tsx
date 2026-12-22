@@ -9,13 +9,16 @@ import { formatLongDate } from "@/lib/dashboard";
 import { isAwaitingPayment } from "@/lib/utils";
 import { Avatar } from "../shared/Avatar";
 import { RoleGate } from "../shared/RoleGate";
+import { WorkspaceGate } from "../shared/WorkspaceGate";
 import { CUSTOMER_ROOT, CustomerSidebar } from "./CustomerSidebar";
 
 /** Warm ivory customer shell: icon rail, slim header and centred reading column. */
 export function CustomerLayout({ children }: { children: ReactNode }) {
   return (
     <RoleGate role="customer">
-      <CustomerShell>{children}</CustomerShell>
+      <WorkspaceGate theme="customer">
+        <CustomerShell>{children}</CustomerShell>
+      </WorkspaceGate>
     </RoleGate>
   );
 }
@@ -98,7 +101,7 @@ function CustomerShell({ children }: { children: ReactNode }) {
         <footer className="mx-auto w-full max-w-[1180px] px-5 pb-6 sm:px-8">
           <div className="flex flex-col gap-1.5 border-t border-[#E8E2D6] pt-5 text-[12px] text-[#8d9088] sm:flex-row sm:items-center sm:justify-between">
             <span>CaterPro Customer Portal</span>
-            <span>Demo workspace · data is stored locally in this browser until the API is connected.</span>
+            <span>Live workspace data is loaded securely from the CaterPro API.</span>
           </div>
         </footer>
       </div>

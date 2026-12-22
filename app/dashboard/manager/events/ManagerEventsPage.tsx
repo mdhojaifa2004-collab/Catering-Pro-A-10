@@ -125,9 +125,9 @@ export default function ManagerEventsPage() {
     ["confirmed", "preparation", "in_progress"].includes(booking.status),
   ).length;
 
-  const handleAdvance = () => {
+  const handleAdvance = async () => {
     if (!advanceTarget) return;
-    const result = advanceEventStage(advanceTarget.id);
+    const result = await advanceEventStage(advanceTarget.id);
     if (!result.ok) {
       toast.error(result.error);
       return;

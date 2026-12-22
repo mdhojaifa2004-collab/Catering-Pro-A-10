@@ -29,6 +29,7 @@ import {
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { BookingProgressMini } from "@/components/dashboard/customer/BookingProgress";
 import { PaymentModal } from "@/components/dashboard/customer/PaymentModal";
 import { CustomerPageHeader } from "@/components/dashboard/customer/CustomerUi";
@@ -82,9 +83,9 @@ export default function CustomerBookingsPage() {
     ? state.packages.find((pkg) => pkg.id === payingBooking.packageId)?.title ?? "Catering package"
     : "";
 
-  const confirmCancel = () => {
+  const confirmCancel = async () => {
     if (!cancelTarget) return;
-    const result = cancelBooking(cancelTarget.id);
+    const result = await cancelBooking(cancelTarget.id);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -171,9 +172,8 @@ export default function CustomerBookingsPage() {
             return (
               <li key={booking.id} className="rounded-2xl border border-[#E8E2D6] bg-white">
                 <div className="flex flex-col gap-4 p-4 sm:flex-row sm:p-5">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs from the mock store */}
-                  <img
-                    src={pkg?.image ?? "/images/packages/grand-buffet.jpg"}
+                  <CoverImage
+                    src={pkg?.image}
                     alt={pkg?.title ?? "Catering package"}
                     className="h-40 w-full shrink-0 rounded-xl object-cover sm:h-[122px] sm:w-[158px]"
                   />

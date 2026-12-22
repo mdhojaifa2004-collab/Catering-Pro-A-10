@@ -19,7 +19,7 @@ export function Avatar({ src, name, size = 40, className }: AvatarProps) {
       aria-hidden="true"
     >
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element -- avatars can be user-provided values from the local mock store
+        // eslint-disable-next-line @next/next/no-img-element -- avatars can be user-provided values from MongoDB
         <img src={src} alt={name} className="h-full w-full object-cover" />
       ) : (
         initials(name || "?")

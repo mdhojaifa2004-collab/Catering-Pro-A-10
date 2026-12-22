@@ -20,6 +20,7 @@ import { cn, formatMoney, isoDaysFromNow } from "@/lib/utils";
 import { Modal } from "@/components/dashboard/shared/Modal";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { PackageDetails } from "@/components/dashboard/shared/PackageDetails";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { CustomerPageHeader } from "@/components/dashboard/customer/CustomerUi";
 import { CUSTOMER_STYLES } from "@/components/dashboard/shared/styles";
 
@@ -200,8 +201,7 @@ export default function CustomerPackagesPage() {
               className="flex flex-col overflow-hidden rounded-2xl border border-[#E8E2D6] bg-white"
             >
               <div className="relative h-48 w-full bg-[#EFEAE0]">
-                {/* eslint-disable-next-line @next/next/no-img-element -- covers may be custom URLs from the mock store */}
-                <img src={pkg.image} alt={pkg.title} className="h-full w-full object-cover" />
+                <CoverImage src={pkg.image} alt={pkg.title} className="h-full w-full object-cover" />
                 {pkg.featured ? (
                   <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#242722]/90 px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-wide text-[#F8F5EF] backdrop-blur">
                     <Sparkles className="h-3 w-3 text-[#E9B79C]" />
@@ -348,7 +348,7 @@ function BookingRequestForm({ pkg, onClose }: { pkg: CateringPackage; onClose: (
   const validGuests = Number.isFinite(guests) && guests >= pkg.minGuests && guests <= pkg.maxGuests;
   const estimate = validGuests ? guests * pkg.pricePerPerson : 0;
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
 
@@ -374,7 +374,7 @@ function BookingRequestForm({ pkg, onClose }: { pkg: CateringPackage; onClose: (
     }
 
     setSubmitting(true);
-    const result = createBooking({
+    const result = await createBooking({
       packageId: pkg.id,
       eventType: eventType.trim(),
       eventDate,

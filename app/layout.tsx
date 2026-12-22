@@ -21,9 +21,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full font-sans">
         {/*
-          The mock store reads relative dates (`new Date()`) while seeding its
-          first render. With Cache Components enabled, that synchronous value
-          must sit under a Suspense boundary so the static shell can prerender.
+          The workspace store loads data asynchronously from the API after mount.
+          Keeping it inside a Suspense boundary lets the static shell prerender cleanly.
         */}
         <Suspense fallback={<div className="min-h-screen bg-[#F3F5F9]" />}>
           <StoreProvider>

@@ -17,12 +17,10 @@ import {
 } from "./utils";
 
 /**
- * Temporary dashboard selectors and analytics.
+ * Dashboard selectors and analytics.
  *
- * There is no backend API yet in this project, so every number shown in the
- * dashboards is derived from the existing local mock store (`lib/store.tsx`).
- * When the Express + MongoDB API is connected, replace these helpers with
- * real aggregation responses instead of changing page components.
+ * These helpers derive dashboard numbers from the real workspace data loaded
+ * from the Express + MongoDB API into `lib/store.tsx`.
  */
 
 export type DashboardTheme = "admin" | "customer" | "manager";

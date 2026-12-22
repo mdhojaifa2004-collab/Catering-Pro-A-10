@@ -22,6 +22,7 @@ import { cn, formatDate, formatMoney, relativeDay } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
+import { Avatar } from "@/components/dashboard/shared/Avatar";
 import { ManagerCard, ManagerPageHeader, ManagerSummaryTile } from "@/components/dashboard/manager/ManagerUi";
 import { ManagerBookingModal } from "@/components/dashboard/manager/ManagerBookingModal";
 import { MANAGER_STYLES } from "@/components/dashboard/shared/styles";
@@ -85,9 +86,9 @@ export default function ManagerBookingsPage() {
     };
   }, [bookings]);
 
-  const handleDecision = () => {
+  const handleDecision = async () => {
     if (!decisionTarget) return;
-    const result = decideBooking(decisionTarget.booking.id, decisionTarget.decision);
+    const result = await decideBooking(decisionTarget.booking.id, decisionTarget.decision);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -242,11 +243,11 @@ export default function ManagerBookingsPage() {
                 <div className="flex flex-col gap-4 p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- customer avatars come from the mock store */}
-                      <img
-                        src={customer?.avatar || "/images/people/rafiq.jpg"}
-                        alt={customer?.name ?? "Customer"}
-                        className="h-11 w-11 shrink-0 rounded-xl border border-[#E6E2D6] object-cover"
+                      <Avatar
+                        src={customer?.avatar}
+                        name={customer?.name ?? "Customer"}
+                        size={44}
+                        className="rounded-xl border border-[#E6E2D6]"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">

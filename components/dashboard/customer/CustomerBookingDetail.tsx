@@ -33,6 +33,7 @@ import {
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/shared/States";
 import { StatusBadge } from "@/components/dashboard/shared/StatusBadge";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { BookingStepper } from "./BookingProgress";
 import { PaymentModal } from "./PaymentModal";
 import { CustomerPanel } from "./CustomerUi";
@@ -84,8 +85,8 @@ export function CustomerBookingDetail({ id }: { id: string }) {
   const closed = booking.status === "cancelled" || booking.status === "rejected";
   const paid = booking.paymentStatus === "paid";
 
-  const confirmCancel = () => {
-    const result = cancelBooking(booking.id);
+  const confirmCancel = async () => {
+    const result = await cancelBooking(booking.id);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -172,9 +173,8 @@ export function CustomerBookingDetail({ id }: { id: string }) {
           <CustomerPanel title="Your catering partner" subtitle="The team bringing your event to life.">
             {manager ? (
               <div className="flex flex-col gap-5 sm:flex-row">
-                {/* eslint-disable-next-line @next/next/no-img-element -- business cover may be a custom URL from the mock store */}
-                <img
-                  src={manager.businessImage || "/images/site/chef-plating.jpg"}
+                <CoverImage
+                  src={manager.businessImage}
                   alt={manager.businessName}
                   className="h-40 w-full shrink-0 rounded-2xl object-cover sm:h-[142px] sm:w-[210px]"
                 />
@@ -288,7 +288,7 @@ export function CustomerBookingDetail({ id }: { id: string }) {
                 </button>
                 <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] text-[#8d9088]">
                   <Lock className="h-3 w-3" />
-                  Secure demo checkout — no real charge
+                  Secure checkout — no real charge
                 </p>
               </div>
             ) : closed ? (

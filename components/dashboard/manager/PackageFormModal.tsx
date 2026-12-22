@@ -115,7 +115,7 @@ function PackageForm({
     setMenu((items) => (items.length <= 1 ? items : items.filter((item) => item.key !== key)));
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
 
@@ -166,7 +166,7 @@ function PackageForm({
       return;
     }
 
-    const result = savePackage(
+    const result = await savePackage(
       {
         id: pkg?.id,
         title: title.trim(),

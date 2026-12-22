@@ -25,7 +25,7 @@ const TOOLTIP_STYLE = {
 
 const AXIS_TICK = { fill: "#8a8f88", fontSize: 11 };
 
-/** Revenue received per month (derived from successful mock transactions). */
+/** Revenue received per month (derived from successful transactions). */
 export function ManagerRevenueChart({ data }: { data: MonthPoint[] }) {
   return (
     <div className="h-[260px] w-full">

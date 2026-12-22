@@ -12,6 +12,7 @@ import type { CateringPackage, User } from "@/lib/types";
 import { EVENT_TYPE_SUGGESTIONS } from "@/lib/dashboard-options";
 import { ROLE_HOME, ROLE_LABEL } from "@/components/dashboard/shared/nav";
 import { cn, formatMoney, formatNumber, isoDaysFromNow } from "@/lib/utils";
+import { CoverImage } from "@/components/dashboard/shared/CoverImage";
 import { PublicLoading } from "./PublicStates";
 import { PUBLIC_BTN, PUBLIC_STYLES, PUBLIC_WRAP } from "./styles";
 
@@ -214,7 +215,7 @@ function BookingForm({ pkg, categoryName, user }: { pkg: CateringPackage; catego
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
 
@@ -237,7 +238,7 @@ function BookingForm({ pkg, categoryName, user }: { pkg: CateringPackage; catego
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
-    const result = createBooking({
+    const result = await createBooking({
       packageId: pkg.id,
       eventType: eventType.trim(),
       eventDate,
@@ -457,8 +458,7 @@ function BookingForm({ pkg, categoryName, user }: { pkg: CateringPackage; catego
         <aside className="lg:sticky lg:top-[92px] lg:mt-[62px]" aria-label="Booking summary">
           <div className={cn(PUBLIC_STYLES.card, "p-6")}>
             <div className="mb-4 h-[140px] w-full overflow-hidden rounded-[14px] bg-[#EFEAE0]">
-              {/* eslint-disable-next-line @next/next/no-img-element -- package covers may be custom URLs or data URLs from the store */}
-              <img src={pkg.image} alt={pkg.title} className="h-full w-full object-cover" />
+              <CoverImage src={pkg.image} alt={pkg.title} className="h-full w-full object-cover" />
             </div>
             <span className="text-[13px] font-medium text-[#9a5f0a]">{categoryName}</span>
             <h2 className="mb-3 mt-0.5 font-playfair text-[24px] leading-tight text-[#0F3B3A]">{pkg.title}</h2>

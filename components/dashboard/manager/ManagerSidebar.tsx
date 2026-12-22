@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { Avatar } from "../shared/Avatar";
 import { isNavActive } from "../shared/nav";
 
 export const MANAGER_ROOT = "/dashboard/manager";
@@ -150,11 +151,11 @@ export function ManagerSidebar({ open, onClose }: ManagerSidebarProps) {
         {currentManager ? (
           <div className="mx-4 mb-2 rounded-xl border border-white/10 bg-white/[0.06] p-3">
             <div className="flex items-center gap-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element -- manager avatar comes from the mock store */}
-              <img
-                src={currentManager.avatar || "/images/people/nusrat.jpg"}
-                alt={currentManager.name}
-                className="h-9 w-9 shrink-0 rounded-lg border border-[#D69A62]/40 object-cover"
+              <Avatar
+                src={currentManager.avatar}
+                name={currentManager.name}
+                size={36}
+                className="shrink-0 rounded-lg border border-[#D69A62]/40"
               />
               <div className="min-w-0">
                 <p className="truncate font-manrope text-[13px] font-bold leading-tight text-white">
