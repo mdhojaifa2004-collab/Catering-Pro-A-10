@@ -66,9 +66,7 @@ interface StoreContextValue {
   payBooking: (
     bookingId: string,
     method: PaymentMethod,
-    simulateFailure?: boolean,
-    cardLast4?: string,
-  ) => Promise<ActionResult<Transaction>>;
+  ) => Promise<ActionResult<{ gatewayUrl: string; transactionId: string }>>;
   savePackage: (input: PackageInput, managerId?: string) => Promise<ActionResult<CateringPackage>>;
   deletePackage: (packageId: string) => Promise<ActionResult<{ archived: boolean }>>;
   setPackageVisibility: (packageId: string, status: PackageStatus) => Promise<ActionResult<CateringPackage>>;
@@ -276,18 +274,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const payBooking = useCallback<StoreContextValue["payBooking"]>(
-    async (bookingId, method, simulateFailure = false, cardLast4) => {
+    async (bookingId, method) => {
       const token = await getTokenOrNull();
       if (!token) return { ok: false, error: "You need to be signed in." };
 
       const result = await apiRequest<{
         success?: boolean;
-        transaction?: Transaction;
-        booking?: Booking;
+        gatewayUrl: string;
+        transactionId: string;
       }>(`/api/bookings/${bookingId}/pay`, {
         method: "POST",
         token,
-        body: { method, simulateFailure, cardLast4 },
+        body: { method },
       });
       if (!result.ok) return { ok: false, error: result.message };
 
@@ -295,10 +293,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (result.data?.success === false) {
         return { ok: false, error: result.message || "Payment could not be completed." };
       }
-      if (!result.data?.transaction) {
+      if (!result.data?.gatewayUrl || !result.data?.transactionId) {
         return { ok: false, error: "Payment response was incomplete." };
       }
-      return { ok: true, data: result.data.transaction, message: result.message };
+      return {
+        ok: true,
+        data: { gatewayUrl: result.data.gatewayUrl, transactionId: result.data.transactionId },
+        message: result.message
+      };
     },
     [refreshWorkspace],
   );

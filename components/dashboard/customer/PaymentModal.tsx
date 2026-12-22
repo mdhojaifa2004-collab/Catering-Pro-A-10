@@ -3,12 +3,9 @@
 import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
-  CreditCard,
-  Landmark,
   Loader2,
   Lock,
   ShieldCheck,
-  Smartphone,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
@@ -17,11 +14,11 @@ import { cn, formatMoney } from "@/lib/utils";
 import { Modal } from "../shared/Modal";
 import { CUSTOMER_STYLES } from "../shared/styles";
 
-const METHODS: { value: PaymentMethod; label: string; icon: typeof CreditCard }[] = [
-  { value: "Card", label: "Card", icon: CreditCard },
-  { value: "bKash", label: "bKash", icon: Smartphone },
-  { value: "Nagad", label: "Nagad", icon: Smartphone },
-  { value: "Bank Transfer", label: "Bank Transfer", icon: Landmark },
+const METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: "Card", label: "Card" },
+  { value: "bKash", label: "bKash" },
+  { value: "Nagad", label: "Nagad" },
+  { value: "Bank Transfer", label: "Bank Transfer" },
 ];
 
 interface PaymentModalProps {
@@ -57,68 +54,28 @@ export function PaymentModal({ booking, packageTitle, open, onOpenChange }: Paym
 function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void }) {
   const { payBooking } = useStore();
   const [method, setMethod] = useState<PaymentMethod>("Card");
-  const [cardName, setCardName] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvc, setCvc] = useState("");
-  const [mobileNumber, setMobileNumber] = useState("");
-  const [simulateFailure, setSimulateFailure] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const digits = cardNumber.replace(/\D/g, "");
-
-  const handleCardNumber = (value: string) => {
-    const clean = value.replace(/\D/g, "").slice(0, 16);
-    setCardNumber(clean.replace(/(\d{4})(?=\d)/g, "$1 "));
-  };
-
-  const handleExpiry = (value: string) => {
-    const clean = value.replace(/\D/g, "").slice(0, 4);
-    setExpiry(clean.length > 2 ? `${clean.slice(0, 2)}/${clean.slice(2)}` : clean);
-  };
-
-  const validate = (): string | null => {
-    if (method === "Card") {
-      if (cardName.trim().length < 3) return "Enter the cardholder name as it appears on the card.";
-      if (digits.length !== 16) return "Enter a 16-digit card number.";
-      const match = expiry.match(/^(\d{2})\/(\d{2})$/);
-      if (!match) return "Enter the expiry date as MM/YY.";
-      const month = Number(match[1]);
-      if (month < 1 || month > 12) return "The expiry month must be between 01 and 12.";
-      if (cvc.replace(/\D/g, "").length < 3) return "Enter the 3 or 4 digit security code.";
-    }
-    if (method === "bKash" || method === "Nagad") {
-      if (!/^01\d{9}$/.test(mobileNumber)) return `Enter the 11-digit ${method} account number (starts with 01).`;
-    }
-    return null;
-  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    const validationError = validate();
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
 
     setSubmitting(true);
     const result = await payBooking(
       booking.id,
       method,
-      simulateFailure,
-      method === "Card" ? digits.slice(-4) : undefined,
     );
     setSubmitting(false);
 
-    if (!result.ok) {
-      setError(result.error);
+    if (!result.ok || !result.data?.gatewayUrl) {
+      setError(result.error || "Could not initialize payment gateway.");
       toast.error("Payment could not be completed.");
       return;
     }
-    toast.success(result.message ?? "Payment successful. Your receipt is ready.");
-    onDone();
+
+    toast.success("Redirecting to SSLCommerz gateway...");
+    window.location.href = result.data.gatewayUrl;
   };
 
   return (
@@ -146,7 +103,6 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
         <span className={CUSTOMER_STYLES.label}>Payment method</span>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {METHODS.map((option) => {
-            const Icon = option.icon;
             const selected = method === option.value;
             return (
               <button
@@ -164,7 +120,6 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
                     : "border-[#E8E2D6] bg-white text-[#7a7d74] hover:border-[#d6cdbc] hover:text-[#242722]",
                 )}
               >
-                <Icon className={cn("h-[18px] w-[18px]", selected ? "text-[#C77B58]" : "text-[#9a9d94]")} />
                 {option.label}
               </button>
             );
@@ -173,89 +128,14 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
       </div>
 
       {method === "Card" ? (
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="pay-card-name" className={CUSTOMER_STYLES.label}>
-              Cardholder name
-            </label>
-            <input
-              id="pay-card-name"
-              value={cardName}
-              onChange={(event) => setCardName(event.target.value)}
-              className={CUSTOMER_STYLES.input}
-              placeholder="Name on card"
-              autoComplete="cc-name"
-            />
-          </div>
-          <div>
-            <label htmlFor="pay-card-number" className={CUSTOMER_STYLES.label}>
-              Card number
-            </label>
-            <div className="relative">
-              <CreditCard className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a9d94]" />
-              <input
-                id="pay-card-number"
-                value={cardNumber}
-                onChange={(event) => handleCardNumber(event.target.value)}
-                className={`${CUSTOMER_STYLES.input} pl-10 tracking-wide`}
-                placeholder="4242 4242 4242 4242"
-                inputMode="numeric"
-                autoComplete="cc-number"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label htmlFor="pay-expiry" className={CUSTOMER_STYLES.label}>
-                Expiry date
-              </label>
-              <input
-                id="pay-expiry"
-                value={expiry}
-                onChange={(event) => handleExpiry(event.target.value)}
-                className={CUSTOMER_STYLES.input}
-                placeholder="MM/YY"
-                inputMode="numeric"
-                autoComplete="cc-exp"
-              />
-            </div>
-            <div>
-              <label htmlFor="pay-cvc" className={CUSTOMER_STYLES.label}>
-                Security code
-              </label>
-              <input
-                id="pay-cvc"
-                value={cvc}
-                onChange={(event) => setCvc(event.target.value.replace(/\D/g, "").slice(0, 4))}
-                className={CUSTOMER_STYLES.input}
-                placeholder="CVC"
-                inputMode="numeric"
-                autoComplete="cc-csc"
-              />
-            </div>
-          </div>
+        <div className="rounded-2xl border border-[#E8E2D6] bg-white px-4 py-3.5 text-[13px] leading-relaxed text-[#5c5f57]">
+          Card payment details will be entered on the SSLCommerz gateway.
         </div>
       ) : null}
 
       {method === "bKash" || method === "Nagad" ? (
-        <div>
-          <label htmlFor="pay-mobile" className={CUSTOMER_STYLES.label}>
-            {method} account number
-          </label>
-          <div className="relative">
-            <Smartphone className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a9d94]" />
-            <input
-              id="pay-mobile"
-              value={mobileNumber}
-              onChange={(event) => setMobileNumber(event.target.value.replace(/\D/g, "").slice(0, 11))}
-              className={`${CUSTOMER_STYLES.input} pl-10 tracking-wide`}
-              placeholder="01XXXXXXXXX"
-              inputMode="numeric"
-            />
-          </div>
-          <p className="mt-1.5 text-[12px] text-[#8d9088]">
-            Payment confirmation will be processed securely.
-          </p>
+        <div className="rounded-2xl border border-[#E8E2D6] bg-white px-4 py-3.5 text-[13px] leading-relaxed text-[#5c5f57]">
+          {method} payment will be processed on the SSLCommerz gateway.
         </div>
       ) : null}
 
@@ -265,21 +145,9 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
         </div>
       ) : null}
 
-      <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-dashed border-[#DDD6C8] bg-white/70 px-4 py-3">
-        <input
-          type="checkbox"
-          checked={simulateFailure}
-          onChange={(event) => setSimulateFailure(event.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-[#C77B58]"
-        />
-        <span className="text-[12.5px] leading-relaxed text-[#7a7d74]">
-          <span className="font-medium text-[#242722]">Test option:</span> simulate a declined payment to preview the error state.
-        </span>
-      </label>
-
       <div className="flex items-center gap-2 text-[11.5px] text-[#8d9088]">
         <Lock className="h-3.5 w-3.5 shrink-0" />
-        Payments are processed through the CaterPro payment service. Card details are never stored in the browser.
+        Secure payment powered by SSLCommerz. You will be redirected to complete your transaction.
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E8E2D6] pt-4">
