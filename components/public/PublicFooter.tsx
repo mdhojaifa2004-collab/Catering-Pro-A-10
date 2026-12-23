@@ -72,13 +72,13 @@ export function PublicFooter() {
             <h3 className="mb-3.5 text-[15px] font-semibold text-white">Contact</h3>
             <p>House 12, Road 5, Banani, Dhaka</p>
             <p className="mt-1.5">
-              <a href="tel:+8801700000000" className="transition hover:text-[#E9A23B]">
-                +880 1700-000000
+              <a href="tel:+8801407-628041" className="transition hover:text-[#E9A23B]">
+                +880 1407-628041
               </a>
             </p>
             <p className="mt-1.5">
-              <a href="mailto:hello@caterpro.com" className="transition hover:text-[#E9A23B]">
-                hello@caterpro.com
+              <a href="mailto:mdhojaifa2004@gmail.com" className="transition hover:text-[#E9A23B]">
+                mdhojaifa2004@gmail.com
               </a>
             </p>
             <FooterNewsletter />
