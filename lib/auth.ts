@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { jwt } from "better-auth/plugins/jwt";
 import { MongoClient, ObjectId } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import dns from "node:dns";
@@ -85,4 +86,10 @@ export const auth = betterAuth({
     },
   },
   database: mongodbAdapter(authDb),
+
+  plugins: [
+    // Issue Better Auth JWTs alongside sessions so the Express backend can
+    // verify bearer tokens via JWKS without touching Better Auth cookies.
+    jwt(),
+  ],
 });
