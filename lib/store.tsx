@@ -90,7 +90,7 @@ async function getTokenOrNull(): Promise<string | null> {
   return getAuthToken();
 }
 
-export async  function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoreState>(EMPTY_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
