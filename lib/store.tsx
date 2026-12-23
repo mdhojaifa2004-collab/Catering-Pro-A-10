@@ -80,6 +80,7 @@ interface StoreContextValue {
   deleteCategory: (categoryId: string) => Promise<ActionResult>;
   setManagerStatus: (managerId: string, status: "active" | "inactive") => Promise<ActionResult<Manager>>;
   changeUserRole: (userId: string, role: Role) => Promise<ActionResult<User>>;
+  uploadImage: (file: File) => Promise<ActionResult<{ url: string }>>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -255,31 +256,32 @@ export async  function StoreProvider({ children }: { children: React.ReactNode }
     [refreshWorkspace],
   );
 
+  const uploadImage = useCallback<StoreContextValue["uploadImage"]>(
+    async (file) => {
+      const token = await getTokenOrNull();
+      if (!token) return { ok: false, error: "You need to be signed in." };
 
-  const formData = new FormData();
-formData.append("image", file);
+      const formData = new FormData();
+      formData.append("image", file);
 
-const IMGBB_CONFIG = {
-  apiKey: process.env.NEXT_PUBLIC_IMGBB_API_KEY!,
-  uploadUrl: "https://api.imgbb.com/1/upload",
-};
+      const uploadUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/upload`;
 
-const imgbbAPI = `${IMGBB_CONFIG.uploadUrl}?key=${IMGBB_CONFIG.apiKey}`;
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
 
-const res = await fetch(imgbbAPI, {
-  method: "POST",
-  body: formData,
-});
+      const data = await res.json().catch(() => ({}));
 
-const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { ok: false, error: data.message || "Image upload failed" };
+      }
 
-if (!res.ok || !data.success) {
-  throw new Error(data.error?.message || "Image upload failed");
-}
-
-const imageUrl = data.data.url;
-
-console.log("Uploaded image:", imageUrl);
+      return { ok: true, data: { url: data.url }, message: data.message };
+    },
+    [],
+  );
 
   const advanceEventStage = useCallback<StoreContextValue["advanceEventStage"]>(
     async (bookingId) => {
@@ -504,6 +506,7 @@ console.log("Uploaded image:", imageUrl);
       deleteCategory,
       setManagerStatus,
       changeUserRole,
+      uploadImage,
     }),
     [
       state,
@@ -527,6 +530,7 @@ console.log("Uploaded image:", imageUrl);
       deleteCategory,
       setManagerStatus,
       changeUserRole,
+      uploadImage,
     ],
   );
 
