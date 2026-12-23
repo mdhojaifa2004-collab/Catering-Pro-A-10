@@ -89,7 +89,7 @@ async function getTokenOrNull(): Promise<string | null> {
   return getAuthToken();
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export async  function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoreState>(EMPTY_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -254,6 +254,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     [refreshWorkspace],
   );
+
+
+  const formData = new FormData();
+formData.append("image", file);
+
+const IMGBB_CONFIG = {
+  apiKey: process.env.NEXT_PUBLIC_IMGBB_API_KEY!,
+  uploadUrl: "https://api.imgbb.com/1/upload",
+};
+
+const imgbbAPI = `${IMGBB_CONFIG.uploadUrl}?key=${IMGBB_CONFIG.apiKey}`;
+
+const res = await fetch(imgbbAPI, {
+  method: "POST",
+  body: formData,
+});
+
+const data = await res.json();
+
+if (!res.ok || !data.success) {
+  throw new Error(data.error?.message || "Image upload failed");
+}
+
+const imageUrl = data.data.url;
+
+console.log("Uploaded image:", imageUrl);
 
   const advanceEventStage = useCallback<StoreContextValue["advanceEventStage"]>(
     async (bookingId) => {
