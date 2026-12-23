@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
-  House,
+  LayoutDashboard,
   LogOut,
   Soup,
   UserRound,
@@ -30,9 +30,9 @@ export interface CustomerNavItem {
 export const CUSTOMER_NAV: CustomerNavItem[] = [
   {
     href: "/dashboard/customer",
-    label: "Overview",
+    label: "Dashboard / Overview",
     shortLabel: "Overview",
-    icon: House,
+    icon: LayoutDashboard,
     keywords: "home dashboard summary",
   },
   {

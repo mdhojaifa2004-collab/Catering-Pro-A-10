@@ -288,7 +288,7 @@ export function CustomerBookingDetail({ id }: { id: string }) {
                 </button>
                 <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] text-[#8d9088]">
                   <Lock className="h-3 w-3" />
-                  Secure checkout — no real charge
+                  Secure checkout via SSLCommerz
                 </p>
               </div>
             ) : closed ? (

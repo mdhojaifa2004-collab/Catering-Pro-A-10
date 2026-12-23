@@ -66,14 +66,24 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
       booking.id,
       method,
     );
-    setSubmitting(false);
 
-    if (!result.ok || !result.data?.gatewayUrl) {
-      setError(result.error || "Could not initialize payment gateway.");
-      toast.error("Payment could not be completed.");
+    if (!result.ok) {
+      setSubmitting(false);
+      const message = result.error || "Could not initialize payment gateway.";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    if (!result.data?.gatewayUrl) {
+      setSubmitting(false);
+      const message = "Could not initialize payment gateway.";
+      setError(message);
+      toast.error(message);
       return;
     }
 
+    // Stay disabled until navigation completes to prevent a second gateway
+    // session from being created by a duplicate click.
     toast.success("Redirecting to SSLCommerz gateway...");
     window.location.href = result.data.gatewayUrl;
   };
@@ -141,7 +151,8 @@ function PaymentForm({ booking, onDone }: { booking: Booking; onDone: () => void
 
       {method === "Bank Transfer" ? (
         <div className="rounded-2xl border border-[#E8E2D6] bg-white px-4 py-3.5 text-[13px] leading-relaxed text-[#5c5f57]">
-          Bank transfer details are provided by the gateway. Confirming records the transfer as a successful payment.
+          Bank transfer details are provided on the SSLCommerz gateway. Your booking is marked paid only after the
+          gateway verifies the payment.
         </div>
       ) : null}
 

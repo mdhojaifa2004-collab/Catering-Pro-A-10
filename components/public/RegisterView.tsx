@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, CheckCircle2, Clock3 } from "lucide-react";
 import { toast } from "sonner";
-import { authClient, signIn, signUp, useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { destinationForUser } from "@/lib/auth-user";
 import { cn } from "@/lib/utils";
 import { AuthRedirecting, AuthShell } from "./AuthShell";
@@ -277,14 +277,6 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
   const confirmHintId = `${fieldId}-confirm-hint`;
   const passwordDescribedBy = passwordError || passwordGood ? passwordHintId : undefined;
   const confirmDescribedBy = confirmError || confirmGood ? confirmHintId : undefined;
-
-
- const handleGoogleSignUp = async() =>{
-    const resData = await authClient.signUp.social({
-        provider: 'google'
-    })
-    console.log('after google sign in', resData)
-}
 
   return (
     <AuthShell

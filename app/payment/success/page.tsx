@@ -23,6 +23,8 @@ function PaymentSuccessContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function verifyPayment() {
       if (!bookingId && !tranId) {
         setLoading(false);
@@ -32,43 +34,87 @@ function PaymentSuccessContent() {
 
       try {
         const token = await getAuthToken();
+        if (!token) {
+          setErrorMsg("Your session could not be verified. Please sign in and check your payment history.");
+          return;
+        }
 
-        // 1. If bookingId is available, fetch booking details to check paymentStatus server-side
+        const [bookingRes, txRes] = await Promise.all([
+          bookingId ? apiRequest<Booking>(`/api/bookings/${bookingId}`, { token }) : Promise.resolve(null),
+          apiRequest<{ transactions?: Transaction[] }>("/api/transactions", { token }),
+        ]);
+        if (cancelled) return;
+
+        let fetchedBooking: Booking | null = null;
         if (bookingId) {
-          const res = await apiRequest<Booking>(`/api/bookings/${bookingId}`, { token });
-          if (res.ok && res.data) {
-            setBooking(res.data);
-            if (res.data.paymentStatus === "paid") {
-              setVerified(true);
-            } else if (res.data.paymentStatus !== "unpaid") {
-              setErrorMsg(`Payment status for this booking is currently "${res.data.paymentStatus}". Server-side verification did not confirm successful payment.`);
-            }
+          if (!bookingRes?.ok || !bookingRes.data) {
+            setErrorMsg(bookingRes?.message || "We could not load this booking from the server.");
+            return;
+          }
+          fetchedBooking = bookingRes.data;
+          setBooking(fetchedBooking);
+        }
+
+        // The API returns { transactions: [...] }; keep a safe fallback for older responses.
+        const transactions = Array.isArray(txRes.data?.transactions) ? txRes.data.transactions : [];
+        const matched =
+          (tranId ? transactions.find((tx) => tx.id === tranId) : null) ??
+          (fetchedBooking?.transactionId
+            ? transactions.find((tx) => tx.id === fetchedBooking?.transactionId)
+            : null) ??
+          (bookingId
+            ? transactions.find((tx) => tx.bookingId === bookingId && tx.status === "successful")
+            : null) ??
+          null;
+        if (matched) setTransaction(matched);
+
+        if (tranId) {
+          if (!matched) {
+            setErrorMsg("No payment transaction was found for this payment reference.");
+            return;
+          }
+          if (matched.status !== "successful") {
+            setErrorMsg(`Payment transaction status is "${matched.status}". Server-side verification did not confirm a successful payment.`);
+            return;
           }
         }
 
-        // 2. Also fetch transactions if available to get the exact receipt details
-        const txRes = await apiRequest<Transaction[]>("/api/transactions", { token });
-        if (txRes.ok && txRes.data && Array.isArray(txRes.data)) {
-          const matched = txRes.data.find(
-            (tx) => (tranId && tx.id === tranId) || (bookingId && tx.bookingId === bookingId)
-          );
-          if (matched) {
-            setTransaction(matched);
-            if (matched.status === "successful") {
-              setVerified(true);
-            } else if (matched.status !== "pending") {
-              setErrorMsg(`Payment transaction status is "${matched.status}". Server-side verification did not confirm successful payment.`);
-            }
+        if (fetchedBooking) {
+          if (matched && matched.bookingId && matched.bookingId !== fetchedBooking.id) {
+            setErrorMsg("The payment reference does not match this booking.");
+            return;
           }
+          if (fetchedBooking.paymentStatus !== "paid") {
+            setErrorMsg(`Payment status for this booking is currently "${fetchedBooking.paymentStatus}". Server-side verification did not confirm a successful payment.`);
+            return;
+          }
+          if (tranId && fetchedBooking.transactionId && fetchedBooking.transactionId !== tranId) {
+            setErrorMsg("The payment reference does not match the settled transaction for this booking.");
+            return;
+          }
+          setVerified(true);
+          return;
         }
-      } catch (err) {
-        setErrorMsg("An error occurred while verifying your payment status with the server.");
+
+        if (matched?.status === "successful") {
+          setVerified(true);
+          return;
+        }
+
+        setErrorMsg("The server did not verify this transaction as successful.");
+      } catch {
+        if (!cancelled) {
+          setErrorMsg("An error occurred while verifying your payment status with the server.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     verifyPayment();
+    return () => {
+      cancelled = true;
+    };
   }, [bookingId, tranId]);
 
   if (loading) {
