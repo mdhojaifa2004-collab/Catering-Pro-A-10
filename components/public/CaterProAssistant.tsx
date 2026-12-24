@@ -106,7 +106,13 @@ export function CaterProAssistant({ role }: CaterProAssistantProps) {
         },
       });
       if (response?.message) {
-        setMessages([...updatedMessages, { role: "model", content: response.message }]);
+        setMessages([
+          ...updatedMessages,
+          {
+            role: "model",
+            content: error ? `${response.message}\n\n${error}` : response.message,
+          },
+        ]);
       } else if (streamedText) {
         setMessages([
           ...updatedMessages,

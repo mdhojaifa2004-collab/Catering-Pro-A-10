@@ -2,18 +2,6 @@
 
 import { useMemo } from "react";
 
-/**
- * Escapes HTML special characters so user/AI text never renders as raw HTML
- * (prevents XSS). Performed before any markdown is converted to elements.
- */
-const escapeHtml = (text: string): string =>
-  text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-
 const SAFE_URL_PREFIXES = ["http://", "https://", "mailto:"];
 
 function isSafeUrl(url: string): boolean {
@@ -32,26 +20,24 @@ type InlineToken =
   | { type: "link"; href: string; children: InlineToken[] };
 
 /**
- * Tokenizes inline markdown into a tree of safe InlineToken nodes. HTML is
- * escaped first so no raw tags can be injected. Supports bold (** / __),
- * italic (* / _), inline code (` `), and links ([text](url)).
+ * Tokenizes inline markdown into a tree of safe InlineToken nodes. Supports
+ * bold (** / __), italic (* / _), inline code (` `), and links ([text](url)).
  */
 function tokenizeInline(text: string): InlineToken[] {
-  const escaped = escapeHtml(text);
   const tokens: InlineToken[] = [];
   let i = 0;
 
-  while (i < escaped.length) {
-    const ch = escaped[i];
+  while (i < text.length) {
+    const ch = text[i];
 
     // Links: [text](url)
     if (ch === "[") {
-      const closeBracket = escaped.indexOf("]", i + 1);
-      if (closeBracket !== -1 && escaped[closeBracket + 1] === "(") {
-        const closeParen = escaped.indexOf(")", closeBracket + 2);
+      const closeBracket = text.indexOf("]", i + 1);
+      if (closeBracket !== -1 && text[closeBracket + 1] === "(") {
+        const closeParen = text.indexOf(")", closeBracket + 2);
         if (closeParen !== -1) {
-          const label = escaped.slice(i + 1, closeBracket);
-          const href = escaped.slice(closeBracket + 2, closeParen);
+          const label = text.slice(i + 1, closeBracket);
+          const href = text.slice(closeBracket + 2, closeParen);
           tokens.push({
             type: "link",
             href: isSafeUrl(href) ? href : "#",
@@ -68,9 +54,9 @@ function tokenizeInline(text: string): InlineToken[] {
 
     // Inline code: `code`
     if (ch === "`") {
-      const closeBacktick = escaped.indexOf("`", i + 1);
+      const closeBacktick = text.indexOf("`", i + 1);
       if (closeBacktick !== -1) {
-        tokens.push({ type: "code", value: escaped.slice(i + 1, closeBacktick) });
+        tokens.push({ type: "code", value: text.slice(i + 1, closeBacktick) });
         i = closeBacktick + 1;
         continue;
       }
@@ -80,12 +66,12 @@ function tokenizeInline(text: string): InlineToken[] {
     }
 
     // Bold: **strong**
-    if (escaped.startsWith("**", i)) {
-      const close = escaped.indexOf("**", i + 2);
+    if (text.startsWith("**", i)) {
+      const close = text.indexOf("**", i + 2);
       if (close !== -1) {
         tokens.push({
           type: "strong",
-          children: tokenizeInline(escaped.slice(i + 2, close)),
+          children: tokenizeInline(text.slice(i + 2, close)),
         });
         i = close + 2;
         continue;
@@ -96,12 +82,12 @@ function tokenizeInline(text: string): InlineToken[] {
     }
 
     // Bold: __strong__
-    if (escaped.startsWith("__", i)) {
-      const close = escaped.indexOf("__", i + 2);
+    if (text.startsWith("__", i)) {
+      const close = text.indexOf("__", i + 2);
       if (close !== -1) {
         tokens.push({
           type: "strong",
-          children: tokenizeInline(escaped.slice(i + 2, close)),
+          children: tokenizeInline(text.slice(i + 2, close)),
         });
         i = close + 2;
         continue;
@@ -113,9 +99,9 @@ function tokenizeInline(text: string): InlineToken[] {
 
     // Italic: *em*
     if (ch === "*") {
-      const close = escaped.indexOf("*", i + 1);
+      const close = text.indexOf("*", i + 1);
       if (close !== -1 && close > i + 1) {
-        tokens.push({ type: "em", children: tokenizeInline(escaped.slice(i + 1, close)) });
+        tokens.push({ type: "em", children: tokenizeInline(text.slice(i + 1, close)) });
         i = close + 1;
         continue;
       }
@@ -126,9 +112,9 @@ function tokenizeInline(text: string): InlineToken[] {
 
     // Italic: _em_
     if (ch === "_") {
-      const close = escaped.indexOf("_", i + 1);
+      const close = text.indexOf("_", i + 1);
       if (close !== -1 && close > i + 1) {
-        tokens.push({ type: "em", children: tokenizeInline(escaped.slice(i + 1, close)) });
+        tokens.push({ type: "em", children: tokenizeInline(text.slice(i + 1, close)) });
         i = close + 1;
         continue;
       }
@@ -185,7 +171,7 @@ interface Block {
 
 /**
  * Splits raw markdown text into blocks: headings, fenced code blocks, lists,
- * and paragraphs. HTML is escaped inside each block's content.
+ * and paragraphs.
  */
 function splitBlocks(text: string): Block[] {
   const blocks: Block[] = [];
