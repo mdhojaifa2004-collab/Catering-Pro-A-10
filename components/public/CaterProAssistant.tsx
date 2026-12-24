@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, Loader2, MessageSquare, Send, Sparkles, User, X } from "lucide-react";
 import { sendChatRequest, type ChatMessage } from "@/app/Ai-chat-boot/chat.rout";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 import { useSession } from "@/lib/auth-client";
 import { resolveRole, type AuthUser } from "@/lib/auth-user";
 import type { Role } from "@/lib/types";
@@ -190,7 +191,7 @@ export function CaterProAssistant({ role }: CaterProAssistantProps) {
                       : "rounded-tl-none border border-[#E6E1D6] bg-white text-[#1C2321]"
                   }`}
                 >
-                  {m.content}
+                  <MarkdownRenderer text={m.content} />
                 </div>
               </div>
             ))}
