@@ -4,7 +4,7 @@ import { useMemo } from "react";
 
 /**
  * Escapes HTML special characters so user/AI text never renders as raw HTML
- * (prevents XSS). Performed before any markdown is converted to HTML.
+ * (prevents XSS). Performed before any markdown is converted to elements.
  */
 const escapeHtml = (text: string): string =>
   text
@@ -14,51 +14,179 @@ const escapeHtml = (text: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 
-/**
- * Converts a plain-text markdown string into a React element tree with safe,
- * XSS-free rendering. Supports:
- * - Headings (#, ##, ###)
- * - Bold (**text** / __text__)
- * - Italic (*text* / _text_)
- * - Inline code (`code`)
- * - Code blocks (```fenced```)
- * - Bullet lists (- item)
- * - Numbered lists (1. item)
- * - Links ([text](url))
- * - Line breaks
- * - Bangla / English text (treated as regular text, no special handling needed)
- *
- * HTML is escaped first so no raw tags can be injected.
- */
-export function MarkdownRenderer({ text }: { text: string }) {
-  const elements = useMemo(() => renderMarkdown(text), [text]);
-  return <div className="prose-sm text-sm leading-relaxed">{elements}</div>;
+const SAFE_URL_PREFIXES = ["http://", "https://", "mailto:"];
+
+function isSafeUrl(url: string): boolean {
+  const lower = url.trim().toLowerCase();
+  return SAFE_URL_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
-function renderMarkdown(text: string): React.ReactNode {
-  // Split into blocks separated by blank lines, preserving code blocks intact.
-  const blocks = splitBlocks(text);
-  return (
-    <>
-      {blocks.map((block, i) => {
-        if (block.isCodeBlock) {
-          return (
-            <pre key={i} className="rounded-lg border border-[#E6E1D6] bg-[#FBF8F2] p-3 text-xs font-mono text-[#1C2321] overflow-x-auto my-2">
-              <code>{block.content}</code>
-            </pre>
-          );
+/**
+ * A token produced by the inline tokenizer.
+ */
+type InlineToken =
+  | { type: "text"; value: string }
+  | { type: "strong"; children: InlineToken[] }
+  | { type: "em"; children: InlineToken[] }
+  | { type: "code"; value: string }
+  | { type: "link"; href: string; children: InlineToken[] };
+
+/**
+ * Tokenizes inline markdown into a tree of safe InlineToken nodes. HTML is
+ * escaped first so no raw tags can be injected. Supports bold (** / __),
+ * italic (* / _), inline code (` `), and links ([text](url)).
+ */
+function tokenizeInline(text: string): InlineToken[] {
+  const escaped = escapeHtml(text);
+  const tokens: InlineToken[] = [];
+  let i = 0;
+
+  while (i < escaped.length) {
+    const ch = escaped[i];
+
+    // Links: [text](url)
+    if (ch === "[") {
+      const closeBracket = escaped.indexOf("]", i + 1);
+      if (closeBracket !== -1 && escaped[closeBracket + 1] === "(") {
+        const closeParen = escaped.indexOf(")", closeBracket + 2);
+        if (closeParen !== -1) {
+          const label = escaped.slice(i + 1, closeBracket);
+          const href = escaped.slice(closeBracket + 2, closeParen);
+          tokens.push({
+            type: "link",
+            href: isSafeUrl(href) ? href : "#",
+            children: tokenizeInline(label),
+          });
+          i = closeParen + 1;
+          continue;
         }
-        return <div key={i} className="my-1">{renderInline(block.content)}</div>;
-      })}
-    </>
-  );
+      }
+      tokens.push({ type: "text", value: ch });
+      i++;
+      continue;
+    }
+
+    // Inline code: `code`
+    if (ch === "`") {
+      const closeBacktick = escaped.indexOf("`", i + 1);
+      if (closeBacktick !== -1) {
+        tokens.push({ type: "code", value: escaped.slice(i + 1, closeBacktick) });
+        i = closeBacktick + 1;
+        continue;
+      }
+      tokens.push({ type: "text", value: ch });
+      i++;
+      continue;
+    }
+
+    // Bold: **strong**
+    if (escaped.startsWith("**", i)) {
+      const close = escaped.indexOf("**", i + 2);
+      if (close !== -1) {
+        tokens.push({
+          type: "strong",
+          children: tokenizeInline(escaped.slice(i + 2, close)),
+        });
+        i = close + 2;
+        continue;
+      }
+      tokens.push({ type: "text", value: ch });
+      i++;
+      continue;
+    }
+
+    // Bold: __strong__
+    if (escaped.startsWith("__", i)) {
+      const close = escaped.indexOf("__", i + 2);
+      if (close !== -1) {
+        tokens.push({
+          type: "strong",
+          children: tokenizeInline(escaped.slice(i + 2, close)),
+        });
+        i = close + 2;
+        continue;
+      }
+      tokens.push({ type: "text", value: ch });
+      i++;
+      continue;
+    }
+
+    // Italic: *em*
+    if (ch === "*") {
+      const close = escaped.indexOf("*", i + 1);
+      if (close !== -1 && close > i + 1) {
+        tokens.push({ type: "em", children: tokenizeInline(escaped.slice(i + 1, close)) });
+        i = close + 1;
+        continue;
+      }
+      tokens.push({ type: "text", value: ch });
+      i++;
+      continue;
+    }
+
+    // Italic: _em_
+    if (ch === "_") {
+      const close = escaped.indexOf("_", i + 1);
+      if (close !== -1 && close > i + 1) {
+        tokens.push({ type: "em", children: tokenizeInline(escaped.slice(i + 1, close)) });
+        i = close + 1;
+        continue;
+      }
+      tokens.push({ type: "text", value: ch });
+      i++;
+      continue;
+    }
+
+    tokens.push({ type: "text", value: ch });
+    i++;
+  }
+
+  return tokens;
+}
+
+function renderInline(tokens: InlineToken[]): React.ReactNode {
+  return tokens.map((token, idx) => {
+    switch (token.type) {
+      case "text":
+        return token.value;
+      case "strong":
+        return <strong key={idx}>{renderInline(token.children)}</strong>;
+      case "em":
+        return <em key={idx}>{renderInline(token.children)}</em>;
+      case "code":
+        return (
+          <code key={idx} className="rounded bg-[#FBF8F2] px-1 py-0.5 text-[#0F3B3A] text-xs">
+            {token.value}
+          </code>
+        );
+      case "link":
+        return (
+          <a
+            key={idx}
+            href={token.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#0F3B3A] underline underline-offset-2 hover:text-[#0F3B3A]/80"
+          >
+            {renderInline(token.children)}
+          </a>
+        );
+    }
+  });
 }
 
 interface Block {
-  content: string;
-  isCodeBlock: boolean;
+  type: "paragraph" | "heading" | "code" | "list";
+  level?: 1 | 2 | 3;
+  ordered?: boolean;
+  items?: string[];
+  content?: string;
 }
 
+/**
+ * Splits raw markdown text into blocks: headings, fenced code blocks, lists,
+ * and paragraphs. HTML is escaped inside each block's content.
+ */
 function splitBlocks(text: string): Block[] {
   const blocks: Block[] = [];
   const lines = text.split("\n");
@@ -69,166 +197,123 @@ function splitBlocks(text: string): Block[] {
 
     // Fenced code block
     if (/^```/.test(line)) {
-      const fence = line.match(/^```(\w*)/)?.[1] ?? "";
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) {
         codeLines.push(lines[i]);
         i++;
       }
-      i++; // skip closing ```
-      blocks.push({ content: codeLines.join("\n"), isCodeBlock: true });
+      i++; // skip closing fence
+      blocks.push({ type: "code", content: codeLines.join("\n") });
       continue;
     }
 
-    // Collect a paragraph until a blank line or a fenced code block.
+    // Heading
+    const headingMatch = line.match(/^(#{1,3})\s+(.*)$/);
+    if (headingMatch) {
+      blocks.push({
+        type: "heading",
+        level: headingMatch[1].length as 1 | 2 | 3,
+        content: headingMatch[2],
+      });
+      i++;
+      continue;
+    }
+
+    // List run (bullet or numbered)
+    if (/^(\s*)([-*+]|\d+\.)\s+/.test(line)) {
+      const isOrdered = /^\d+\./.test(line.trim());
+      const items: string[] = [];
+      while (i < lines.length && /^(\s*)([-*+]|\d+\.)\s+/.test(lines[i])) {
+        const m = lines[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+        items.push(m ? m[3] : "");
+        i++;
+      }
+      blocks.push({ type: "list", ordered: isOrdered, items });
+      continue;
+    }
+
+    // Paragraph (collect until blank line or block boundary)
     const paraLines: string[] = [];
-    while (i < lines.length && lines[i].trim() !== "" && !/^```/.test(lines[i])) {
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !/^```/.test(lines[i]) &&
+      !/^(#{1,3})\s+/.test(lines[i]) &&
+      !/^(\s*)([-*+]|\d+\.)\s+/.test(lines[i])
+    ) {
       paraLines.push(lines[i]);
       i++;
     }
     if (paraLines.length > 0) {
-      blocks.push({ content: paraLines.join(" "), isCodeBlock: false });
+      blocks.push({ type: "paragraph", content: paraLines.join(" ") });
     }
     if (i < lines.length && lines[i].trim() === "") {
-      i++; // skip blank line
+      i++;
     }
   }
 
   return blocks;
 }
 
-function renderInline(text: string): React.ReactNode {
-  // Headings
-  const headingMatch = text.match(/^(#{1,3})\s+(.*)$/);
-  if (headingMatch) {
-    const level = headingMatch[1].length as 1 | 2 | 3;
-    const inner = headingMatch[2];
-    const Tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
-    const className =
-      level === 1
-        ? "text-lg font-semibold text-[#1C2321] mb-1"
-        : level === 2
-          ? "text-base font-semibold text-[#1C2321] mb-1"
-          : "text-sm font-semibold text-[#1C2321] mb-1";
-    return (
-      <Tag className={className}>
-        {renderInline(inner)}
-      </Tag>
-    );
-  }
-
-  // Bullet / numbered list lines handled at block level for proper list grouping.
-  const listMatch = text.match /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
-  if (listMatch) {
-    const marker = listMatch[2];
-    const itemText = listMatch[3];
-    const isOrdered = /^\d+\.$/.test(marker);
-    return (
-      <li className="my-0.5 pl-2 list-disc list-inside text-sm leading-relaxed text-[#1C2321]">
-        {renderInline(itemText)}
-      </li>
-    );
-  }
-
-  // Escape HTML first, then convert markdown syntax to elements on escaped text.
-  const escaped = escapeHtml(text);
-
-  // Links: [text](url) — validate URL scheme to avoid javascript: XSS.
-  const linked = escaped.replace(
-    /\[([^\]]*)\]\(([^)]+)\)/g,
-    (_match, label: string, url: string) => {
-      const safeUrl = isSafeUrl(url) ? url : "#";
+function renderBlock(block: Block, idx: number): React.ReactNode {
+  switch (block.type) {
+    case "heading": {
+      const Tag: "h1" | "h2" | "h3" =
+        block.level === 1 ? "h1" : block.level === 2 ? "h2" : "h3";
+      const className =
+        block.level === 1
+          ? "text-lg font-semibold text-[#1C2321] mb-2"
+          : block.level === 2
+            ? "text-base font-semibold text-[#1C2321] mb-2"
+            : "text-sm font-semibold text-[#1C2321] mb-1";
       return (
-        <a key={url} href={safeUrl} target="_blank" rel="noopener noreferrer" className="text-[#0F3B3A] underline underline-offset-2 hover:text-[#0F3B3A]/80">
-          {renderInline(label)}
-        </a>
+        <Tag className={className} key={idx}>
+          {renderInline(tokenizeInline(block.content!))}
+        </Tag>
       );
-    },
-  ) as unknown as string;
-
-  // Bold: **text** or __text__
-  let withBold = linked
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/__(.+?)__/g, "<strong>$1</strong>");
-
-  // Italic: *text* or _text_ (avoid matching inside strong tags already converted)
-  let withItalic = withBold.replace(/\*(.+?)\*/g, "<em>$1</em>");
-
-  // Inline code: `code`
-  let withCode = withItalic.replace(/`([^`]+)`/g, "<code>$1</code>");
-
-  // Convert HTML-like placeholder tokens back to React elements safely.
-  return htmlToReact(withCode);
-}
-
-const SAFE_URL_PREFIXES = ["http://", "https://", "mailto:"];
-
-function isSafeUrl(url: string): boolean {
-  const lower = url.trim().toLowerCase();
-  return SAFE_URL_PREFIXES.some((prefix) => lower.startsWith(prefix));
-}
-
-/**
- * Converts a small, trusted subset of HTML (strong, em, code, a) produced by
- * the markdown converter back into React elements. Everything else is rendered
- * as escaped text, so no raw HTML ever reaches the DOM.
- */
-function htmlToReact(html: string): React.ReactNode {
-  const result: React.ReactNode[] = [];
-  let rest = html;
-
-  const tagRegex = /<(strong|em|code|a)([^>]*)>([\s\S]*?)<\/\1>|<([^>]+)>/g;
-
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  // eslint-disable-next-line no-cond-assign
-  while ((match = tagRegex.exec(rest))) {
-    const [full, tag, attrs, inner, orphanTag] = match;
-
-    if (orphanTag) {
-      // Not a trusted tag: emit everything up to it as text, then the tag text.
-      result.push(rest.slice(lastIndex, match.index));
-      result.push(escapeHtml(full));
-      lastIndex = match.index + full.length;
-      continue;
     }
-
-    result.push(rest.slice(lastIndex, match.index));
-
-    const innerNodes = htmlToReact(inner);
-    let element: React.ReactElement;
-
-    if (tag === "a") {
-      const hrefMatch = attrs.match(/href="([^"]*)"/);
-      const href = hrefMatch ? hrefMatch[1] : "#";
-      element = (
-        <a
-          key={match.index}
-          href={isSafeUrl(href) ? href : "#"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[#0F3B3A] underline underline-offset-2 hover:text-[#0F3B3A]/80"
+    case "code":
+      return (
+        <pre
+          key={idx}
+          className="rounded-lg border border-[#E6E1D6] bg-[#FBF8F2] p-3 text-xs font-mono text-[#1C2321] overflow-x-auto my-2"
         >
-          {innerNodes}
-        </a>
+          <code>{block.content}</code>
+        </pre>
       );
-    } else if (tag === "strong") {
-      element = <strong key={match.index}>{innerNodes}</strong>;
-    } else if (tag === "em") {
-      element = <em key={match.index}>{innerNodes}</em>;
-    } else {
-      element = <code key={match.index}>{innerNodes}</code>;
-    }
-
-    result.push(element);
-    lastIndex = match.index + full.length;
+    case "list":
+      return (
+        <ul
+          key={idx}
+          className={cn(
+            block.ordered ? "list-decimal" : "list-disc",
+            "pl-4 my-1 text-sm leading-relaxed text-[#1C2321] space-y-1",
+          )}
+        >
+          {block.items!.map((item, itemIdx) => (
+            <li key={itemIdx}>{renderInline(tokenizeInline(item))}</li>
+          ))}
+        </ul>
+      );
+    case "paragraph":
+      return (
+        <div key={idx} className="my-1">
+          {renderInline(tokenizeInline(block.content!))}
+        </div>
+      );
   }
+}
 
-  result.push(rest.slice(lastIndex));
+function cn(...classes: (string | undefined | null | false)[]): string {
+  return classes.filter(Boolean).join(" ");
+}
 
-  return result.length === 1 && typeof result[0] === "string"
-    ? result[0]
-    : result;
+export function MarkdownRenderer({ text }: { text: string }) {
+  const blocks = useMemo(() => splitBlocks(text), [text]);
+  return (
+    <div className="prose-sm text-sm leading-relaxed">
+      {blocks.map((block, idx) => renderBlock(block, idx))}
+    </div>
+  );
 }
