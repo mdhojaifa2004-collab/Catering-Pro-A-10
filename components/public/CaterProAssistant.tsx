@@ -93,27 +93,47 @@ export function CaterProAssistant({ role }: CaterProAssistantProps) {
     if (!textToSend) setInput("");
 
     const updatedMessages: ChatMessage[] = [...messages, { role: "user", content: userMessage }];
-    setMessages(updatedMessages);
+    // Append an empty assistant bubble; streamed chunks fill it in as they arrive.
+    setMessages([...updatedMessages, { role: "model", content: "" }]);
     setLoading(true);
 
+    let streamedText = "";
     try {
-      const { response, error } = await sendChatRequest(userMessage);
-      setMessages([
-        ...updatedMessages,
-        {
-          role: "model",
-          content:
-            response?.message ||
-            error ||
-            "I'm sorry, I couldn't reach the AI service right now. Please try again.",
+      const { response, error } = await sendChatRequest(userMessage, {
+        onChunk: (chunk) => {
+          streamedText += chunk;
+          setMessages([...updatedMessages, { role: "model", content: streamedText }]);
         },
-      ]);
+      });
+      if (response?.message) {
+        setMessages([...updatedMessages, { role: "model", content: response.message }]);
+      } else if (streamedText) {
+        setMessages([
+          ...updatedMessages,
+          {
+            role: "model",
+            content: `${streamedText}\n\n${error || "The response was interrupted. Please try again."}`,
+          },
+        ]);
+      } else {
+        setMessages([
+          ...updatedMessages,
+          {
+            role: "model",
+            content:
+              error ||
+              "I'm sorry, I couldn't reach the AI service right now. Please try again.",
+          },
+        ]);
+      }
     } catch {
       setMessages([
         ...updatedMessages,
         {
           role: "model",
-          content: "An error occurred while communicating with CaterPro Assistant. Please try again.",
+          content: streamedText
+            ? `${streamedText}\n\nAn error occurred while communicating with CaterPro Assistant. Please try again.`
+            : "An error occurred while communicating with CaterPro Assistant. Please try again.",
         },
       ]);
     } finally {
@@ -123,6 +143,9 @@ export function CaterProAssistant({ role }: CaterProAssistantProps) {
 
   const suggestions = ROLE_SUGGESTIONS[effectiveRole];
   const placeholder = ROLE_PLACEHOLDERS[effectiveRole];
+  const lastMessage = messages[messages.length - 1];
+  const waitingForFirstChunk =
+    loading && lastMessage?.role === "model" && lastMessage.content.length === 0;
   // The welcome message is derived from the resolved role so it updates
   // automatically when a public-page visitor's session finishes loading.
   const visibleMessages: ChatMessage[] = [
@@ -168,7 +191,10 @@ export function CaterProAssistant({ role }: CaterProAssistantProps) {
 
           {/* Messages Area */}
           <div className="flex-1 space-y-3.5 overflow-y-auto bg-[#FBF8F2] p-4">
-            {visibleMessages.map((m, idx) => (
+            {visibleMessages.map((m, idx) => {
+              // Hide the empty assistant bubble while waiting for the first streamed chunk.
+              if (m.role === "model" && m.content.length === 0) return null;
+              return (
               <div
                 key={idx}
                 className={`flex items-start gap-2.5 ${
@@ -194,8 +220,9 @@ export function CaterProAssistant({ role }: CaterProAssistantProps) {
                   <MarkdownRenderer text={m.content} />
                 </div>
               </div>
-            ))}
-            {loading && (
+              );
+            })}
+            {waitingForFirstChunk && (
               <div className="flex items-start gap-2.5">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E9A23B]/20 text-[#0F3B3A]">
                   <Bot className="h-3.5 w-3.5" />
