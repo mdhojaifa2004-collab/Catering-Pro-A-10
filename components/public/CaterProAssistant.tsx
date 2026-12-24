@@ -1,20 +1,76 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { MessageSquare, X, Send, Sparkles, Loader2, Bot, User } from "lucide-react";
-import { sendChatMessage, type ChatMessage } from "@/app/Ai-chat-boot/chat.rout";
+import { useEffect, useRef, useState } from "react";
+import { Bot, Loader2, MessageSquare, Send, Sparkles, User, X } from "lucide-react";
+import { sendChatRequest, type ChatMessage } from "@/app/Ai-chat-boot/chat.rout";
+import { useSession } from "@/lib/auth-client";
+import { resolveRole, type AuthUser } from "@/lib/auth-user";
+import type { Role } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-export function CaterProAssistant() {
+type AssistantRole = Role | "guest";
+
+const ROLE_GREETINGS: Record<AssistantRole, string> = {
+  admin:
+    "Hello Admin! I'm CaterPro Assistant. Ask me about platform users, managers, bookings, packages, payments, or analytics.",
+  manager:
+    "Hello! I'm your CaterPro Assistant. Ask me about your packages, booking requests, event status, or revenue.",
+  customer:
+    "Hello! I'm your CaterPro Assistant. Ask me about catering packages, menus, your bookings, payments, or event tracking!",
+  guest:
+    "Hello! I'm CaterPro Assistant. Ask me about CaterPro services, catering packages, menus, and public pricing. Sign in for help with your bookings, payments, or dashboard.",
+};
+
+const ROLE_SUGGESTIONS: Record<AssistantRole, string[]> = {
+  admin: [
+    "Summarize platform users, managers and packages",
+    "Show booking status and revenue analytics",
+    "Which packages have the most bookings?",
+  ],
+  manager: [
+    "Summarize my packages and booking requests",
+    "What is my revenue this month?",
+    "Which upcoming events need attention?",
+  ],
+  customer: [
+    "Recommend packages for my guest count",
+    "What is the status of my bookings?",
+    "Show my payment history and upcoming events",
+  ],
+  guest: [
+    "What catering packages do you have?",
+    "Tell me about wedding menus & pricing",
+    "How do I book an event?",
+    "What is the minimum guest count?",
+  ],
+};
+
+const ROLE_PLACEHOLDERS: Record<AssistantRole, string> = {
+  admin: "Ask about users, managers, bookings, packages...",
+  manager: "Ask about your packages, requests, events, revenue...",
+  customer: "Ask about packages, menus, bookings, payments...",
+  guest: "Ask about CaterPro, packages, menus, pricing...",
+};
+
+interface CaterProAssistantProps {
+  /**
+   * Dashboard role used only for greeting/prompt suggestions.
+   * Authorization always happens server-side from the verified session token.
+   */
+  role?: Role;
+}
+
+export function CaterProAssistant({ role }: CaterProAssistantProps) {
+  const { data: session } = useSession();
+  const sessionUser = session?.user as AuthUser | undefined;
+  const sessionRole = sessionUser ? resolveRole(sessionUser) : null;
+  const effectiveRole: AssistantRole = role ?? sessionRole ?? "guest";
+  const isCustomerDashboard = role === "customer";
+
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "model",
-      content:
-        "Hello! I'm your CaterPro Assistant. Ask me anything about our catering packages, menus, prices per person, guest counts, or booking your next event!",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -29,7 +85,7 @@ export function CaterProAssistant() {
   }, [isOpen, messages]);
 
   const handleSend = async (textToSend?: string) => {
-    const text = textToSend || input;
+    const text = textToSend ?? input;
     if (!text.trim() || loading) return;
 
     const userMessage = text.trim();
@@ -40,19 +96,17 @@ export function CaterProAssistant() {
     setLoading(true);
 
     try {
-      const res = await sendChatMessage(userMessage);
-      if (res && res.message) {
-        setMessages([...updatedMessages, { role: "model", content: res.message }]);
-      } else {
-        setMessages([
-          ...updatedMessages,
-          {
-            role: "model",
-            content:
-              "I'm sorry, I couldn't reach the AI service right now. Please make sure the backend server is running and try again.",
-          },
-        ]);
-      }
+      const { response, error } = await sendChatRequest(userMessage);
+      setMessages([
+        ...updatedMessages,
+        {
+          role: "model",
+          content:
+            response?.message ||
+            error ||
+            "I'm sorry, I couldn't reach the AI service right now. Please try again.",
+        },
+      ]);
     } catch {
       setMessages([
         ...updatedMessages,
@@ -66,35 +120,45 @@ export function CaterProAssistant() {
     }
   };
 
-  const suggestions = [
-    "What catering packages do you have?",
-    "Tell me about wedding menus & pricing",
-    "How do I book an event?",
-    "What is the minimum guest count?",
+  const suggestions = ROLE_SUGGESTIONS[effectiveRole];
+  const placeholder = ROLE_PLACEHOLDERS[effectiveRole];
+  // The welcome message is derived from the resolved role so it updates
+  // automatically when a public-page visitor's session finishes loading.
+  const visibleMessages: ChatMessage[] = [
+    { role: "model", content: ROLE_GREETINGS[effectiveRole] },
+    ...messages,
   ];
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div
+      className={cn(
+        "fixed right-4 z-50 flex flex-col items-end sm:right-6",
+        isCustomerDashboard
+          ? "bottom-20 mb-[env(safe-area-inset-bottom)] lg:bottom-6 lg:mb-0"
+          : "bottom-5 sm:bottom-6",
+      )}
+    >
       {/* Chat Window */}
       {isOpen && (
-        <div className="mb-4 flex h-[520px] w-[380px] flex-col overflow-hidden rounded-2xl border border-[#E6E1D6] bg-white shadow-2xl transition-all sm:w-[420px]">
+        <div className="mb-3 flex h-[70dvh] max-h-[520px] w-[calc(100vw-2rem)] max-w-[420px] flex-col overflow-hidden rounded-2xl border border-[#E6E1D6] bg-white shadow-2xl transition-all sm:mb-4">
           {/* Header */}
-          <div className="flex items-center justify-between bg-[#0F3B3A] px-4 py-3.5 text-white">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E9A23B]/20 text-[#E9A23B]">
+          <div className="flex shrink-0 items-center justify-between bg-[#0F3B3A] px-4 py-3.5 text-white">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E9A23B]/20 text-[#E9A23B]">
                 <Sparkles className="h-5 w-5" />
               </div>
-              <div>
-                <h3 className="font-semibold text-sm">CaterPro Assistant</h3>
-                <p className="text-[11px] text-[#FFF3DC]/80 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Online · Powered by Gemini
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-semibold">CaterPro Assistant</h3>
+                <p className="flex items-center gap-1.5 text-[11px] text-[#FFF3DC]/80">
+                  <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+                  <span className="truncate">Online · Powered by Gemini</span>
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
-              className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+              className="shrink-0 rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Close chat"
             >
               <X className="h-5 w-5" />
@@ -102,8 +166,8 @@ export function CaterProAssistant() {
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto bg-[#FBF8F2] p-4 space-y-3.5">
-            {messages.map((m, idx) => (
+          <div className="flex-1 space-y-3.5 overflow-y-auto bg-[#FBF8F2] p-4">
+            {visibleMessages.map((m, idx) => (
               <div
                 key={idx}
                 className={`flex items-start gap-2.5 ${
@@ -120,10 +184,10 @@ export function CaterProAssistant() {
                   {m.role === "user" ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
                 </div>
                 <div
-                  className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
+                  className={`max-w-[82%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
                     m.role === "user"
-                      ? "bg-[#0F3B3A] text-white rounded-tr-none"
-                      : "bg-white text-[#1C2321] border border-[#E6E1D6] rounded-tl-none whitespace-pre-wrap"
+                      ? "rounded-tr-none bg-[#0F3B3A] text-white"
+                      : "rounded-tl-none border border-[#E6E1D6] bg-white text-[#1C2321]"
                   }`}
                 >
                   {m.content}
@@ -145,15 +209,17 @@ export function CaterProAssistant() {
           </div>
 
           {/* Suggestions */}
-          {messages.length <= 2 && (
-            <div className="border-t border-[#E6E1D6] bg-white px-3 py-2">
-              <p className="text-[10px] font-medium text-[#1C2321]/60 mb-1 px-1">Suggested questions:</p>
+          {messages.length <= 1 && (
+            <div className="shrink-0 border-t border-[#E6E1D6] bg-white px-3 py-2">
+              <p className="mb-1 px-1 text-[10px] font-medium text-[#1C2321]/60">Suggested questions:</p>
               <div className="flex flex-wrap gap-1.5">
                 {suggestions.map((s, i) => (
                   <button
                     key={i}
+                    type="button"
                     onClick={() => handleSend(s)}
-                    className="rounded-full border border-[#E6E1D6] bg-[#FBF8F2] px-2.5 py-1 text-[11px] font-medium text-[#0F3B3A] hover:bg-[#0F3B3A] hover:text-white transition-colors text-left"
+                    disabled={loading}
+                    className="rounded-full border border-[#E6E1D6] bg-[#FBF8F2] px-2.5 py-1 text-left text-[11px] font-medium text-[#0F3B3A] transition-colors hover:bg-[#0F3B3A] hover:text-white disabled:opacity-50"
                   >
                     {s}
                   </button>
@@ -163,7 +229,7 @@ export function CaterProAssistant() {
           )}
 
           {/* Input Footer */}
-          <div className="border-t border-[#E6E1D6] bg-white p-3">
+          <div className="shrink-0 border-t border-[#E6E1D6] bg-white p-3">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -175,8 +241,9 @@ export function CaterProAssistant() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about packages, prices, menus..."
-                className="flex-1 rounded-xl border border-[#E6E1D6] bg-[#FBF8F2] px-3.5 py-2.5 text-sm text-[#1C2321] placeholder-[#1C2321]/40 focus:border-[#0F3B3A] focus:outline-none focus:ring-1 focus:ring-[#0F3B3A]"
+                placeholder={placeholder}
+                maxLength={1000}
+                className="min-w-0 flex-1 rounded-xl border border-[#E6E1D6] bg-[#FBF8F2] px-3.5 py-2.5 text-base text-[#1C2321] placeholder-[#1C2321]/40 focus:border-[#0F3B3A] focus:outline-none focus:ring-1 focus:ring-[#0F3B3A] sm:text-sm"
               />
               <button
                 type="submit"
@@ -193,18 +260,20 @@ export function CaterProAssistant() {
 
       {/* Floating Toggle Button */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="group flex items-center gap-2.5 rounded-full bg-[#0F3B3A] px-5 py-3.5 text-white shadow-xl transition-all hover:scale-105 hover:bg-[#0F3B3A]/95 focus:outline-none focus:ring-2 focus:ring-[#0F3B3A] focus:ring-offset-2"
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        aria-expanded={isOpen}
         aria-label="Toggle CaterPro Assistant"
+        className="group flex items-center gap-2.5 rounded-full bg-[#0F3B3A] px-4 py-3 text-white shadow-xl transition-all hover:scale-105 hover:bg-[#0F3B3A]/95 focus:outline-none focus:ring-2 focus:ring-[#0F3B3A] focus:ring-offset-2 sm:px-5 sm:py-3.5"
       >
         <div className="relative">
-          <MessageSquare className="h-6 w-6 text-[#E9A23B]" />
-          <span className="absolute -top-1 -right-1 flex h-3 w-3">
+          <MessageSquare className="h-5 w-5 text-[#E9A23B] sm:h-6 sm:w-6" />
+          <span className="absolute -right-1 -top-1 flex h-3 w-3">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E9A23B] opacity-75" />
             <span className="relative inline-flex h-3 w-3 rounded-full bg-[#E9A23B]" />
           </span>
         </div>
-        <span className="font-semibold text-sm tracking-wide">CaterPro Assistant</span>
+        <span className="text-xs font-semibold tracking-wide sm:text-sm">CaterPro Assistant</span>
       </button>
     </div>
   );

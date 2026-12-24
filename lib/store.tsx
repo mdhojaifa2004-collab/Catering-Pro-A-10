@@ -23,7 +23,7 @@ import type {
   User,
 } from "./types";
 import { authClient, useSession } from "./auth-client";
-import { apiRequest, getAuthToken } from "./api";
+import { API_BASE_URL, apiRequest, getAuthToken } from "./api";
 
 const EMPTY_STATE: StoreState = {
   version: 4,
@@ -264,21 +264,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const formData = new FormData();
       formData.append("image", file);
 
-      const uploadUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/upload`;
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/upload`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
 
-      const res = await fetch(uploadUrl, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
+        const data = await res.json().catch(() => ({}));
 
-      const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success || !data.url) {
+          return { ok: false, error: data.message || "Image upload failed" };
+        }
 
-      if (!res.ok || !data.success) {
-        return { ok: false, error: data.message || "Image upload failed" };
+        return { ok: true, data: { url: data.url }, message: data.message };
+      } catch {
+        return {
+          ok: false,
+          error: "Could not reach the image upload service. Please check your connection and try again.",
+        };
       }
-
-      return { ok: true, data: { url: data.url }, message: data.message };
     },
     [],
   );

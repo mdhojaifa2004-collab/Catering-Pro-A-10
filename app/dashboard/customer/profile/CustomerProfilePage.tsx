@@ -6,9 +6,11 @@ import {
   AlertTriangle,
   CalendarDays,
   CheckCircle2,
+  Loader2,
   LogOut,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Save,
   ShieldCheck,
@@ -20,56 +22,105 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { PEOPLE_IMAGES } from "@/lib/dashboard-options";
 import { getCustomerOverview } from "@/lib/dashboard";
+import {
+  validateProfileAddress,
+  validateProfileName,
+  validateProfilePhone,
+} from "@/lib/profile-validation";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { Avatar } from "@/components/dashboard/shared/Avatar";
+import { ProfilePhotoEditor } from "@/components/dashboard/shared/ProfilePhotoEditor";
 import { CustomerPageHeader, CustomerPanel } from "@/components/dashboard/customer/CustomerUi";
 import { CUSTOMER_STYLES } from "@/components/dashboard/shared/styles";
+
+interface CustomerProfileForm {
+  name: string;
+  phone: string;
+  address: string;
+  avatar: string;
+}
+
+function formFromUser(user: { name?: string; phone?: string; address?: string; avatar?: string } | null): CustomerProfileForm {
+  return {
+    name: user?.name ?? "",
+    phone: user?.phone ?? "",
+    address: user?.address ?? "",
+    avatar: user?.avatar ?? "",
+  };
+}
 
 export default function CustomerProfilePage() {
   const { state, currentUser, updateProfile, logout } = useStore();
   const overview = getCustomerOverview(state, currentUser?.id ?? "");
 
-  const [form, setForm] = useState(() => ({
-    name: currentUser?.name ?? "",
-    phone: currentUser?.phone ?? "",
-    address: currentUser?.address ?? "",
-    avatar: currentUser?.avatar ?? "",
-  }));
+  const [isEditing, setIsEditing] = useState(false);
+  const [form, setForm] = useState<CustomerProfileForm>(() => formFromUser(currentUser));
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const busy = saving || uploadingAvatar;
+
+  const startEdit = () => {
+    setForm(formFromUser(currentUser));
+    setError(null);
+    setSuccess(null);
+    setIsEditing(true);
+  };
 
   const resetForm = () => {
-    setForm({
-      name: currentUser?.name ?? "",
-      phone: currentUser?.phone ?? "",
-      address: currentUser?.address ?? "",
-      avatar: currentUser?.avatar ?? "",
-    });
+    setForm(formFromUser(currentUser));
     setError(null);
+  };
+
+  const cancelEdit = () => {
+    resetForm();
+    setIsEditing(false);
   };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (!form.name.trim()) {
-      setError("Please add your full name.");
+    setSuccess(null);
+
+    const nameError = validateProfileName(form.name);
+    if (nameError) {
+      setError(nameError);
       return;
     }
-    if (!/^[0-9+\-\s()]{6,}$/.test(form.phone.trim())) {
-      setError("Add a reachable phone number so your caterer can contact you.");
+    const phoneError = validateProfilePhone(form.phone, true);
+    if (phoneError) {
+      setError(phoneError);
       return;
     }
-    const result = await updateProfile({
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      address: form.address.trim(),
-      avatar: form.avatar,
-    });
-    if (!result.ok) {
-      setError(result.error);
-      toast.error(result.error);
+    const addressError = validateProfileAddress(form.address);
+    if (addressError) {
+      setError(addressError);
       return;
     }
-    toast.success(result.message ?? "Profile updated. Your catering partners will see the new details.");
+
+    setSaving(true);
+    try {
+      const result = await updateProfile({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        avatar: form.avatar,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      if (result.data) setForm(formFromUser(result.data));
+      setIsEditing(false);
+      const message = result.message ?? "Profile updated. Your catering partners will see the new details.";
+      setSuccess(message);
+      toast.success(message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleLogout = () => {
@@ -77,12 +128,27 @@ export default function CustomerProfilePage() {
     toast.success("Signed out. See you soon!");
   };
 
+  // Live preview while editing; otherwise reflect the saved account record
+  // (which the store reloads right after a successful save).
+  const displayName = isEditing ? form.name.trim() || currentUser?.name || "Customer" : currentUser?.name ?? "Customer";
+  const displayAvatar = isEditing ? form.avatar : currentUser?.avatar ?? "";
+  const displayPhone = isEditing ? form.phone.trim() || "Not added" : currentUser?.phone || "Not added";
+  const displayAddress = isEditing ? form.address.trim() || "Not added" : currentUser?.address || "Not added";
+
   return (
     <div>
       <CustomerPageHeader
         eyebrow="My profile"
         title="Your account, refined."
         subtitle="Keep your contact details up to date so catering partners can reach you about your events."
+        actions={
+          !isEditing ? (
+            <button type="button" className={CUSTOMER_STYLES.btnAccent} onClick={startEdit}>
+              <Pencil className="h-4 w-4" />
+              Edit Profile
+            </button>
+          ) : undefined
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -103,15 +169,15 @@ export default function CustomerProfilePage() {
               <div className="mt-7 flex items-center gap-4">
                 <span className="rounded-full border-[3px] border-[#C77B58]/60">
                   <Avatar
-                    src={currentUser?.avatar}
-                    name={currentUser?.name ?? "Customer"}
+                    src={displayAvatar}
+                    name={displayName}
                     size={78}
                     className="bg-[#727C58] text-[20px] text-[#F8F5EF]"
                   />
                 </span>
                 <div className="min-w-0">
                   <h2 className="truncate font-playfair text-[27px] leading-tight">
-                    {currentUser?.name ?? "Customer"}
+                    {displayName}
                   </h2>
                   <p className="mt-1 flex items-center gap-1.5 truncate text-[12.5px] text-[#B9B6AC]">
                     <Mail className="h-3.5 w-3.5 shrink-0" />
@@ -125,14 +191,14 @@ export default function CustomerProfilePage() {
                   <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E9B79C]" />
                   <div>
                     <dt className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#9b9d94]">Phone</dt>
-                    <dd className="mt-0.5 text-[#F8F5EF]">{currentUser?.phone || "Not added"}</dd>
+                    <dd className="mt-0.5 text-[#F8F5EF]">{displayPhone}</dd>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E9B79C]" />
                   <div>
                     <dt className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#9b9d94]">Address</dt>
-                    <dd className="mt-0.5 leading-relaxed text-[#F8F5EF]">{currentUser?.address || "Not added"}</dd>
+                    <dd className="mt-0.5 leading-relaxed text-[#F8F5EF]">{displayAddress}</dd>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
@@ -176,124 +242,171 @@ export default function CustomerProfilePage() {
           </div>
         </div>
 
-        {/* Edit form + account tools */}
+        {/* Profile details / edit form + account tools */}
         <div className="space-y-6 lg:col-span-8">
-          <CustomerPanel title="Edit profile" subtitle="These details are shared with the caterer when you book.">
-            <form onSubmit={handleSave} className="space-y-5" noValidate>
-              {error ? (
-                <div
-                  className="flex items-start gap-2.5 rounded-2xl border border-[#e4c4b6] bg-[#C77B5814] px-4 py-3 text-[13px] leading-relaxed text-[#9a4f2f]"
-                  role="alert"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              ) : null}
+          {success ? (
+            <div
+              className="flex items-start gap-2.5 rounded-2xl border border-[#c9dfc6] bg-[#4f7a4a14] px-4 py-3 text-[13px] leading-relaxed text-[#2f5a2b]"
+              role="status"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{success}</span>
+            </div>
+          ) : null}
 
-              <div>
-                <span className={CUSTOMER_STYLES.label}>Profile photo</span>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, avatar: "" })}
-                    aria-pressed={form.avatar === ""}
-                    title="Use initials"
-                    className={cn(
-                      "flex h-14 w-14 items-center justify-center rounded-full border-2 bg-[#F8F5EF] text-[11px] font-medium text-[#6f7269] transition",
-                      form.avatar === ""
-                        ? "border-[#C77B58] ring-2 ring-[#C77B58]/20"
-                        : "border-[#E8E2D6] hover:border-[#cfc6b4]",
-                    )}
+          {isEditing ? (
+            <CustomerPanel title="Edit profile" subtitle="These details are shared with the caterer when you book.">
+              <form onSubmit={handleSave} className="space-y-5" noValidate>
+                {error ? (
+                  <div
+                    className="flex items-start gap-2.5 rounded-2xl border border-[#e4c4b6] bg-[#C77B5814] px-4 py-3 text-[13px] leading-relaxed text-[#9a4f2f]"
+                    role="alert"
                   >
-                    Initials
-                  </button>
-                  {PEOPLE_IMAGES.map((image) => (
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                ) : null}
+
+                <ProfilePhotoEditor
+                  theme="customer"
+                  value={form.avatar}
+                  name={form.name || currentUser?.name || "Customer"}
+                  onChange={(avatar) => setForm((previous) => ({ ...previous, avatar }))}
+                  onUploadingChange={setUploadingAvatar}
+                  disabled={saving}
+                />
+
+                <div>
+                  <span className={CUSTOMER_STYLES.label}>Or choose a preset</span>
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <button
-                      key={image}
                       type="button"
-                      onClick={() => setForm({ ...form, avatar: image })}
-                      aria-label={`Use avatar ${image.split("/").pop()}`}
-                      aria-pressed={form.avatar === image}
+                      onClick={() => setForm((previous) => ({ ...previous, avatar: "" }))}
+                      aria-pressed={form.avatar === ""}
+                      title="Use initials"
+                      disabled={busy}
                       className={cn(
-                        "h-14 w-14 overflow-hidden rounded-full border-2 transition",
-                        form.avatar === image
+                        "flex h-14 w-14 items-center justify-center rounded-full border-2 bg-[#F8F5EF] text-[11px] font-medium text-[#6f7269] transition disabled:cursor-not-allowed disabled:opacity-50",
+                        form.avatar === ""
                           ? "border-[#C77B58] ring-2 ring-[#C77B58]/20"
-                          : "border-transparent hover:border-[#cfc6b4]",
+                          : "border-[#E8E2D6] hover:border-[#cfc6b4]",
                       )}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- picker thumbnails from local assets */}
-                      <img src={image} alt="" className="h-full w-full object-cover" />
+                      Initials
                     </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="cust-name" className={CUSTOMER_STYLES.label}>
-                    Full name
-                  </label>
-                  <input
-                    id="cust-name"
-                    value={form.name}
-                    onChange={(event) => setForm({ ...form, name: event.target.value })}
-                    className={CUSTOMER_STYLES.input}
-                    required
-                  />
-                </div>
-                <div>
-                  <label htmlFor="cust-email" className={CUSTOMER_STYLES.label}>
-                    Email address
-                  </label>
-                  <input
-                    id="cust-email"
-                    value={currentUser?.email ?? ""}
-                    readOnly
-                    disabled
-                    className={`${CUSTOMER_STYLES.input} cursor-not-allowed bg-[#F8F5EF] text-[#8d9088]`}
-                  />
+                    {PEOPLE_IMAGES.map((image) => (
+                      <button
+                        key={image}
+                        type="button"
+                        onClick={() => setForm((previous) => ({ ...previous, avatar: image }))}
+                        aria-label={`Use avatar ${image.split("/").pop()}`}
+                        aria-pressed={form.avatar === image}
+                        disabled={busy}
+                        className={cn(
+                          "h-14 w-14 overflow-hidden rounded-full border-2 transition disabled:cursor-not-allowed disabled:opacity-50",
+                          form.avatar === image
+                            ? "border-[#C77B58] ring-2 ring-[#C77B58]/20"
+                            : "border-transparent hover:border-[#cfc6b4]",
+                        )}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- picker thumbnails from local assets */}
+                        <img src={image} alt="" className="h-full w-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
                   <p className="mt-1.5 text-[11.5px] text-[#8d9088]">
-                    Email changes will be handled by the account service.
+                    Choosing a preset replaces the uploaded photo when you save.
                   </p>
                 </div>
-                <div>
-                  <label htmlFor="cust-phone" className={CUSTOMER_STYLES.label}>
-                    Phone number
-                  </label>
-                  <input
-                    id="cust-phone"
-                    value={form.phone}
-                    onChange={(event) => setForm({ ...form, phone: event.target.value })}
-                    className={CUSTOMER_STYLES.input}
-                    placeholder="+880 17xx-xxxxxx"
-                    required
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="cust-address" className={CUSTOMER_STYLES.label}>
-                    Address
-                  </label>
-                  <textarea
-                    id="cust-address"
-                    value={form.address}
-                    onChange={(event) => setForm({ ...form, address: event.target.value })}
-                    className={CUSTOMER_STYLES.textarea}
-                    placeholder="House, road, area, city — helps caterers plan delivery and setup."
-                  />
-                </div>
-              </div>
 
-              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#EFEAE0] pt-4">
-                <button type="button" className={CUSTOMER_STYLES.btnOutlineSm} onClick={resetForm}>
-                  Reset changes
-                </button>
-                <button type="submit" className={CUSTOMER_STYLES.btnAccentSm}>
-                  <Save className="h-4 w-4" />
-                  Save changes
-                </button>
-              </div>
-            </form>
-          </CustomerPanel>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="cust-name" className={CUSTOMER_STYLES.label}>
+                      Full name
+                    </label>
+                    <input
+                      id="cust-name"
+                      value={form.name}
+                      onChange={(event) => setForm((previous) => ({ ...previous, name: event.target.value }))}
+                      className={CUSTOMER_STYLES.input}
+                      maxLength={80}
+                      disabled={busy}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="cust-email" className={CUSTOMER_STYLES.label}>
+                      Email address
+                    </label>
+                    <input
+                      id="cust-email"
+                      value={currentUser?.email ?? ""}
+                      readOnly
+                      disabled
+                      className={`${CUSTOMER_STYLES.input} cursor-not-allowed bg-[#F8F5EF] text-[#8d9088]`}
+                    />
+                    <p className="mt-1.5 text-[11.5px] text-[#8d9088]">
+                      Email changes will be handled by the account service.
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="cust-phone" className={CUSTOMER_STYLES.label}>
+                      Phone number
+                    </label>
+                    <input
+                      id="cust-phone"
+                      value={form.phone}
+                      onChange={(event) => setForm((previous) => ({ ...previous, phone: event.target.value }))}
+                      className={CUSTOMER_STYLES.input}
+                      placeholder="+880 17xx-xxxxxx"
+                      maxLength={20}
+                      disabled={busy}
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="cust-address" className={CUSTOMER_STYLES.label}>
+                      Address
+                    </label>
+                    <textarea
+                      id="cust-address"
+                      value={form.address}
+                      onChange={(event) => setForm((previous) => ({ ...previous, address: event.target.value }))}
+                      className={CUSTOMER_STYLES.textarea}
+                      placeholder="House, road, area, city — helps caterers plan delivery and setup."
+                      maxLength={300}
+                      disabled={busy}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#EFEAE0] pt-4">
+                  <button type="button" className={CUSTOMER_STYLES.btnOutlineSm} onClick={cancelEdit} disabled={busy}>
+                    Cancel
+                  </button>
+                  <button type="button" className={CUSTOMER_STYLES.btnOutlineSm} onClick={resetForm} disabled={busy}>
+                    Reset changes
+                  </button>
+                  <button type="submit" className={CUSTOMER_STYLES.btnAccentSm} disabled={busy}>
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    {saving ? "Saving…" : "Save changes"}
+                  </button>
+                </div>
+              </form>
+            </CustomerPanel>
+          ) : (
+            <CustomerPanel title="Profile details" subtitle="These details are shared with the caterer when you book.">
+              <dl className="grid gap-5 sm:grid-cols-2">
+                <Detail label="Full name" value={currentUser?.name || "Not added"} />
+                <Detail label="Email address" value={currentUser?.email || "Not added"} />
+                <Detail label="Phone number" value={currentUser?.phone || "Not added"} />
+                <Detail label="Role" value="Customer" />
+                <div className="sm:col-span-2">
+                  <Detail label="Address" value={currentUser?.address || "Not added"} />
+                </div>
+              </dl>
+            </CustomerPanel>
+          )}
 
           <CustomerPanel title="Account & security" subtitle="Your session is protected by Better Auth.">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -327,7 +440,15 @@ export default function CustomerProfilePage() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
 
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#8d9088]">{label}</dt>
+      <dd className="mt-1 break-words text-[14px] text-[#242722]">{value}</dd>
     </div>
   );
 }

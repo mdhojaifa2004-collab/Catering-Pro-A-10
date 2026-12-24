@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { getAdminOverview, getUserById } from "@/lib/dashboard";
+import { CaterProAssistant } from "@/components/public/CaterProAssistant";
 import { Avatar } from "../shared/Avatar";
 import { RoleGate } from "../shared/RoleGate";
 import { WorkspaceGate } from "../shared/WorkspaceGate";
@@ -350,6 +351,7 @@ function AdminShell({ children }: { children: ReactNode }) {
           </p>
         </footer>
       </div>
+      <CaterProAssistant role="admin" />
     </div>
   );
 }

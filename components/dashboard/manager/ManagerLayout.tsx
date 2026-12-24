@@ -8,6 +8,7 @@ import { useSession } from "@/lib/auth-client";
 import { type AuthUser } from "@/lib/auth-user";
 import { useStore } from "@/lib/store";
 import { formatLongDate } from "@/lib/dashboard";
+import { CaterProAssistant } from "@/components/public/CaterProAssistant";
 import { MANAGER_STYLES } from "../shared/styles";
 import { Avatar } from "../shared/Avatar";
 import { RoleGate } from "../shared/RoleGate";
@@ -141,6 +142,7 @@ function ManagerShell({ children }: { children: ReactNode }) {
           </p>
         </footer>
       </div>
+      <CaterProAssistant role="manager" />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { formatLongDate } from "@/lib/dashboard";
 import { isAwaitingPayment } from "@/lib/utils";
+import { CaterProAssistant } from "@/components/public/CaterProAssistant";
 import { Avatar } from "../shared/Avatar";
 import { RoleGate } from "../shared/RoleGate";
 import { WorkspaceGate } from "../shared/WorkspaceGate";
@@ -105,6 +106,7 @@ function CustomerShell({ children }: { children: ReactNode }) {
           </div>
         </footer>
       </div>
+      <CaterProAssistant role="customer" />
     </div>
   );
 }
