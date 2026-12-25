@@ -115,7 +115,7 @@ function passwordFeedback(password: string): { message: string; ok: boolean } | 
 }
 
 /** Split-screen account creation screen (`/register`) matching the public Figma design. */
-export function RegisterView({ nextPath }: { nextPath?: string }) {
+export function RegisterView({ nextPath, oauthError }: { nextPath?: string; oauthError?: boolean }) {
   const router = useRouter();
   const fieldId = useId();
   const session = useSession();
@@ -135,8 +135,11 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(
+    oauthError ? "Google sign-up couldn't be completed. Please try again or create an account with email." : null,
+  );
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [submittedManager, setSubmittedManager] = useState<{ email: string; businessName: string } | null>(null);
 
   const safeNext = nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : undefined;
@@ -261,6 +264,27 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
       setFormError("We couldn't create your account right now. Please try again.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignUp = async () => {
+    setFormError(null);
+    setGoogleLoading(true);
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+        errorCallbackURL: "/register?error=google",
+      });
+      if (error) {
+        setFormError(
+          error.message || "Google sign-up couldn't be completed. Please try again or create an account with email.",
+        );
+        setGoogleLoading(false);
+      }
+    } catch {
+      setFormError("We couldn't start Google sign-up. Please check your connection and try again.");
+      setGoogleLoading(false);
     }
   };
 
@@ -703,18 +727,14 @@ export function RegisterView({ nextPath }: { nextPath?: string }) {
 
                 <button
                   type="button"
-                  onClick={async () => {
-                    await authClient.signIn.social({
-                      provider: "google",
-                      callbackURL: "/dashboard",
-                    });
-                  }}
-                  className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block)}
+                  onClick={handleGoogleSignUp}
+                  disabled={googleLoading}
+                  className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block, googleLoading && "opacity-70")}
                 >
                   <span aria-hidden="true" className="font-bold text-[#4285F4]">
                     G
                   </span>
-                  Sign up with Google
+                  {googleLoading ? "Connecting to Google…" : "Sign up with Google"}
                 </button>
               </>
             ) : null}

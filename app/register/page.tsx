@@ -24,7 +24,7 @@ function cleanNextPath(value?: string | string[]) {
 export default function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   return (
     <Suspense
@@ -42,8 +42,9 @@ export default function RegisterPage({
 async function RegisterResolver({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   const params = await searchParams;
-  return <RegisterView nextPath={cleanNextPath(params.next)} />;
+  const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  return <RegisterView nextPath={cleanNextPath(params.next)} oauthError={Boolean(error)} />;
 }

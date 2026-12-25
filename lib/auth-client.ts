@@ -4,12 +4,13 @@ import { createAuthClient } from "better-auth/react";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import type { auth } from "./auth";
 
-const fallbackUrl = (process.env.BETTER_AUTH_URL || "http://localhost:3000").split("#")[0].trim();
-
-/** Use the browser origin so auth cookies always match the page's host. */
+/**
+ * Auth requests must always go to the page's own origin so session cookies are
+ * set on the host the visitor is using. On the server we leave baseURL unset
+ * and let Better Auth derive it from the deployment environment.
+ */
 export const authClient = createAuthClient({
-  baseURL:
-    process.env.NEXT_PUBLIC_APP_URL || (typeof window !== "undefined" ? window.location.origin : fallbackUrl),
+  baseURL: typeof window !== "undefined" ? window.location.origin : undefined,
   plugins: [inferAdditionalFields<typeof auth>()],
 });
 

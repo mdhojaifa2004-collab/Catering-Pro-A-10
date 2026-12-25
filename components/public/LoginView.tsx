@@ -23,7 +23,7 @@ interface LoginErrors {
 }
 
 /** Split-screen sign-in screen (`/login`) matching the public Figma design. */
-export function LoginView({ nextPath }: { nextPath?: string }) {
+export function LoginView({ nextPath, oauthError }: { nextPath?: string; oauthError?: boolean }) {
   const router = useRouter();
   const fieldId = useId();
   const session = useSession();
@@ -35,8 +35,11 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<LoginErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(
+    oauthError ? "Google sign-in couldn't be completed. Please try again or use your email and password." : null,
+  );
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   // Prefill the email saved by an earlier "Remember me" login. Reading after mount
   // keeps the server-rendered markup identical to the first client render.
@@ -124,6 +127,27 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
       setFormError("We couldn't log you in right now. Please try again.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setFormError(null);
+    setGoogleLoading(true);
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+        errorCallbackURL: "/login?error=google",
+      });
+      if (error) {
+        setFormError(
+          error.message || "Google sign-in couldn't be completed. Please try again or use your email and password.",
+        );
+        setGoogleLoading(false);
+      }
+    } catch {
+      setFormError("We couldn't start Google sign-in. Please check your connection and try again.");
+      setGoogleLoading(false);
     }
   };
 
@@ -243,18 +267,14 @@ export function LoginView({ nextPath }: { nextPath?: string }) {
 
         <button
           type="button"
-          onClick={async () => {
-            await authClient.signIn.social({
-              provider: "google",
-              callbackURL: "/dashboard",
-            });
-          }}
-          className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block)}
+          onClick={handleGoogleSignIn}
+          disabled={googleLoading}
+          className={cn(PUBLIC_BTN.google, PUBLIC_BTN.block, googleLoading && "opacity-70")}
         >
           <span aria-hidden="true" className="font-bold text-[#4285F4]">
             G
           </span>
-          Continue with Google
+          {googleLoading ? "Connecting to Google…" : "Continue with Google"}
         </button>
 
         <p className="text-center text-sm text-[#6B726F]">

@@ -5,6 +5,7 @@ import { MongoClient, ObjectId } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import dns from "node:dns";
 import dnsPromises from "node:dns/promises";
+import { resolveBetterAuthBaseURL, resolveTrustedOrigins } from "./deployment-urls";
 
 // MongoDB SRV lookups use `node:dns/promises`, which has its own resolver list.
 const DNS_SERVERS = ["8.8.8.8", "8.8.4.4"];
@@ -15,6 +16,11 @@ const client = new MongoClient(process.env.MONGODB_URI || "mongodb://localhost:2
 export const authDb = client.db("catering-pro");
 const authUsers = authDb.collection("user");
 
+// Better Auth uses baseURL for OAuth callback URLs, cookie handling, and the
+// JWT issuer/audience. Never let a deployed build advertise localhost.
+const baseURL = resolveBetterAuthBaseURL(process.env);
+const trustedOrigins = resolveTrustedOrigins(process.env, baseURL);
+
 function toObjectId(value: unknown): ObjectId | null {
   if (value instanceof ObjectId) return value;
   if (typeof value === "string" && ObjectId.isValid(value)) return new ObjectId(value);
@@ -22,6 +28,8 @@ function toObjectId(value: unknown): ObjectId | null {
 }
 
 export const auth = betterAuth({
+  baseURL,
+  trustedOrigins,
   emailAndPassword: {
     enabled: true,
   },

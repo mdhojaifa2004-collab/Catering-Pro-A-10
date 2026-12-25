@@ -1,11 +1,13 @@
 "use client";
 
 import { authClient } from "./auth-client";
+import { resolveApiBaseUrl } from "./deployment-urls";
 
 /** Base URL of the CaterPro Express API (configurable through `.env`). */
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-).replace(/\/+$/, "");
+export const API_BASE_URL = resolveApiBaseUrl(
+  process.env,
+  typeof window !== "undefined" ? window.location.origin : undefined,
+);
 
 export interface ApiResult<T> {
   ok: boolean;

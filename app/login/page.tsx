@@ -24,7 +24,7 @@ function cleanNextPath(value?: string | string[]) {
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   return (
     <Suspense
@@ -42,8 +42,9 @@ export default function LoginPage({
 async function LoginResolver({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   const params = await searchParams;
-  return <LoginView nextPath={cleanNextPath(params.next)} />;
+  const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  return <LoginView nextPath={cleanNextPath(params.next)} oauthError={Boolean(error)} />;
 }
