@@ -1,5 +1,6 @@
 "use client";
 
+import { Facebook, Linkedin, Instagram } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { CheckCircle2, Mail, MapPin, Phone } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { PUBLIC_BTN, PUBLIC_STYLES, PUBLIC_WRAP } from "./styles";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ERROR_INPUT = "border-[#C0392B] focus:border-[#C0392B] focus:ring-[#C0392B]/20";
+
 
 const FAQS = [
   {
@@ -31,8 +33,21 @@ const FAQS = [
   },
 ];
 
-const SOCIAL_LABELS = ["f", "in", "ig", "X"];
 
+// 1. Social links
+const SOCIAL_LINKS = {
+  facebook: "https://www.facebook.com/mdhojaifa2004",
+  linkedin: "https://www.linkedin.com/in/sami-hasan-hojaifa-020360367/",
+  instagram: "https://www.instagram.com/hmsamihasan/",
+  x: "https://x.com/your-username",
+};
+
+// 2. Social icons with links
+const SOCIALS = [
+  { name: "Facebook", url: SOCIAL_LINKS.facebook, icon: Facebook },
+  { name: "LinkedIn", url: SOCIAL_LINKS.linkedin, icon: Linkedin },
+  { name: "Instagram", url: SOCIAL_LINKS.instagram, icon: Instagram },
+];
 interface ContactErrors {
   name?: string;
   email?: string;
