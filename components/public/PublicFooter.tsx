@@ -23,7 +23,6 @@ const SOCIAL_LABELS = {
   facebook: "https://www.facebook.com/mdhojaifa2004",
   linkedin: "https://www.linkedin.com/in/sami-hasan-hojaifa-020360367/",
   instagram: "https://www.instagram.com/hmsamihasan/",
-  x: "https://x.com/your-username",
 };
 
 // 2. Social icons with links
@@ -44,19 +43,23 @@ export function PublicFooter() {
             <p className="mt-3.5 max-w-[300px] leading-relaxed">
               A catering marketplace that connects customers with trusted professional caterers across Bangladesh.
             </p>
-            <div className="mt-4 flex gap-2.5" aria-hidden="true">
-              {SOCIALS.map((social) => (
-                <a
-                  key={social.name}
-                  href={social.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="grid h-9 w-9 place-items-center rounded-full border border-white/20 text-[13px] text-white/80 hover:bg-[#E9A23B] hover:text-[#092726]"
-                  aria-label={social.name}
-                >
-                  <social.icon size={16} />
-                </a>
-              ))}
+            <div className="mt-4 flex items-center gap-3">
+              {SOCIALS.map((social) => {
+                const Icon = social.icon;
+
+                return (
+                  <a
+                    key={social.name}
+                    href={social.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.name}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-white transition hover:bg-[#E9A23B] hover:text-[#092726]"
+                  >
+                    <Icon size={18} />
+                  </a>
+                );
+              })}
             </div>
           </div>
 
