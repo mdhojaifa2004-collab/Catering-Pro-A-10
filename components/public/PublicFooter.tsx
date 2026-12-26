@@ -23,6 +23,7 @@ const SOCIAL_LINKS = {
   facebook: "https://www.facebook.com/mdhojaifa2004",
   linkedin: "https://www.linkedin.com/in/sami-hasan-hojaifa-020360367/",
   instagram: "https://www.instagram.com/hmsamihasan/",
+  x: "https://x.com/your-username",
 };
 
 // 2. Social icons with links

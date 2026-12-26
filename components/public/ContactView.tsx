@@ -1,8 +1,8 @@
 "use client";
 
-import { Facebook, Linkedin, Instagram } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { CheckCircle2, Mail, MapPin, Phone } from "lucide-react";
+import { FaFacebookF, FaLinkedinIn, FaInstagram, FaXTwitter } from "react-icons/fa6";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { PUBLIC_BTN, PUBLIC_STYLES, PUBLIC_WRAP } from "./styles";
@@ -44,9 +44,10 @@ const SOCIAL_LINKS = {
 
 // 2. Social icons with links
 const SOCIALS = [
-  { name: "Facebook", url: SOCIAL_LINKS.facebook, icon: Facebook },
-  { name: "LinkedIn", url: SOCIAL_LINKS.linkedin, icon: Linkedin },
-  { name: "Instagram", url: SOCIAL_LINKS.instagram, icon: Instagram },
+  { name: "Facebook", url: SOCIAL_LINKS.facebook, icon: FaFacebookF },
+  { name: "LinkedIn", url: SOCIAL_LINKS.linkedin, icon: FaLinkedinIn },
+  { name: "Instagram", url: SOCIAL_LINKS.instagram, icon: FaInstagram },
+  { name: "X", url: SOCIAL_LINKS.x, icon: FaXTwitter },
 ];
 interface ContactErrors {
   name?: string;
@@ -265,15 +266,23 @@ export function ContactView() {
             </div>
             <div className="rounded-[14px] border border-[#E6E1D6] bg-white px-[20px] py-[18px]">
               <p className="text-[13px] text-[#6B726F]">Follow us</p>
-              <div className="mt-2 flex gap-2.5" aria-hidden="true">
-                {SOCIAL_LABELS.map((label) => (
-                  <span
-                    key={label}
-                    className="grid h-[38px] w-[38px] place-items-center rounded-full border border-[#E6E1D6] text-[13px] text-[#0F3B3A]"
-                  >
-                    {label}
-                  </span>
-                ))}
+              <div className="mt-2 flex gap-2.5">
+                {SOCIALS.map((social) => {
+                  const Icon = social.icon;
+
+                  return (
+                    <a
+                      key={social.name}
+                      href={social.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={social.name}
+                      className="grid h-[38px] w-[38px] place-items-center rounded-full border border-[#E6E1D6] text-[#0F3B3A] transition hover:bg-[#E9A23B] hover:text-[#092726]"
+                    >
+                      <Icon size={16} />
+                    </a>
+                  );
+                })}
               </div>
             </div>
           </aside>
