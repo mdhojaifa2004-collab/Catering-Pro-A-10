@@ -37,7 +37,7 @@ export function PublicFooter() {
   return (
     <footer className="bg-[#092726] pb-7 pt-16 text-sm text-white/70">
       <div className={PUBLIC_WRAP}>
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1.4fr]">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1.4fr]">
           <div>
             <PublicLogo variant="light" />
             <p className="mt-3.5 max-w-[300px] leading-relaxed">
