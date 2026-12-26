@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FooterNewsletter } from "./FooterNewsletter";
 import { PublicLogo } from "./PublicLogo";
 import { PUBLIC_WRAP } from "./styles";
-import { Facebook, Linkedin, Instagram } from "lucide-react";
+import { FaFacebookF, FaLinkedinIn, FaInstagram, FaXTwitter } from "react-icons/fa6";
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
@@ -19,7 +19,7 @@ const SERVICE_LINKS = [
 ];
 
 // 1. Social links
-const SOCIAL_LABELS = {
+const SOCIAL_LINKS = {
   facebook: "https://www.facebook.com/mdhojaifa2004",
   linkedin: "https://www.linkedin.com/in/sami-hasan-hojaifa-020360367/",
   instagram: "https://www.instagram.com/hmsamihasan/",
@@ -27,9 +27,10 @@ const SOCIAL_LABELS = {
 
 // 2. Social icons with links
 const SOCIALS = [
-  { name: "Facebook", url: SOCIAL_LABELS.facebook, icon: Facebook },
-  { name: "LinkedIn", url: SOCIAL_LABELS.linkedin, icon: Linkedin },
-  { name: "Instagram", url: SOCIAL_LABELS.instagram, icon: Instagram },
+  { name: "Facebook", url: SOCIAL_LINKS.facebook, icon: FaFacebookF },
+  { name: "LinkedIn", url: SOCIAL_LINKS.linkedin, icon: FaLinkedinIn },
+  { name: "Instagram", url: SOCIAL_LINKS.instagram, icon: FaInstagram },
+  { name: "X", url: SOCIAL_LINKS.x, icon: FaXTwitter },
 ];
 
 /** Public site footer with quick links, service categories, contact info and newsletter. */
