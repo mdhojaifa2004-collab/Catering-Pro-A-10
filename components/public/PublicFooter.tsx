@@ -11,6 +11,7 @@ const QUICK_LINKS = [
   { label: "Contact", href: "/contact" },
 ];
 
+
 const SERVICE_LINKS = [
   { label: "Wedding Catering", href: "/packages?category=wedding-catering" },
   { label: "Corporate Catering", href: "/packages?category=corporate-catering" },

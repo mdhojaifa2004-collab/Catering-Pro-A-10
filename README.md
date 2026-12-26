@@ -1,41 +1,46 @@
-<!-- date -->
-<!-- 25/12/2026-->
-
 # 🍽️ CaterPro – Catering Service Management Platform
 
-**CaterPro** is a full-stack catering service management platform designed to connect customers with catering managers. It allows customers to explore catering packages, book events, track booking progress, and make secure payments. Catering managers can manage their services and bookings, while administrators manage the entire platform.
+CaterPro is a full-stack catering service management platform that connects customers with catering managers. Customers can explore catering packages, book events, track booking progress, and make secure payments. Catering managers can manage packages and bookings, while administrators manage the entire platform.
 
-## 🌐 Live Website
+## 🌐 Live Application
 
-🔗 **Live Demo:** [Visit CaterPro](YOUR_LIVE_WEBSITE_URL)
+- **Live Website:** https://cater-pro-indol.vercel.app
+- **Backend API:** https://cater-pro-server-ten.vercel.app
+
+## 📂 GitHub Repositories
+
+- **Frontend:** https://github.com/sami-1368/cater-pro
+- **Backend:** https://github.com/sami-1368/cater-pro-server
 
 ## 📸 Project Overview
 
-CaterPro provides three separate dashboard experiences:
+CaterPro provides three role-based dashboard experiences:
 
-- **Admin Dashboard:** Manage users, managers, packages, categories, bookings, and transactions.
+- **Admin Dashboard:** Manage users, managers, customers, packages, categories, bookings, and transactions.
 - **Manager Dashboard:** Manage catering packages, menus, customer bookings, and event progress.
-- **Customer Dashboard:** Browse packages, book catering services, track events, and manage payments.
+- **Customer Dashboard:** Explore packages, book catering services, track events, and manage payments.
 
 ## ✨ Features
 
 ### 👤 Customer Features
+
 - Secure registration and login.
 - Google authentication.
-- Browse all available catering packages.
+- Browse available catering packages.
 - Search, filter, and sort packages.
-- View detailed package information and menus.
-- Book catering services with event details.
-- View booking history and booking status.
+- View package details and menus.
+- Book catering services with event information.
+- View booking history and status.
 - Cancel pending bookings.
 - Track event progress.
-- Complete payment after event completion.
+- Pay after event completion.
 - View payment history.
 - Update personal profile.
 - Get assistance from CaterPro AI Assistant.
 
 ### 🍽️ Catering Manager Features
-- Manager dashboard with business overview.
+
+- Manager dashboard and business overview.
 - Create, update, and delete catering packages.
 - Manage package menus and food items.
 - View incoming booking requests.
@@ -47,31 +52,34 @@ CaterPro provides three separate dashboard experiences:
 - Update business profile.
 
 ### 🛡️ Admin Features
-- Admin dashboard with platform analytics.
+
+- Admin dashboard and platform analytics.
 - Manage customers and catering managers.
 - Manage user roles and account status.
 - Approve and manage catering managers.
 - Manage catering packages.
 - Manage package categories.
-- Monitor all customer bookings.
+- Monitor customer bookings.
 - Monitor payment transactions.
 - View platform statistics and revenue.
-- Control platform activities.
+- Manage platform activities.
 
 ### 🤖 CaterPro AI Assistant
+
 - AI-powered catering chatbot.
-- Available for guests and authenticated users.
-- Supports Bangla, Banglish, and English.
-- Recommends catering packages using platform data.
-- Helps customers understand menus and pricing.
-- Answers booking and payment-related questions.
-- Provides streaming AI responses.
+- Guest and authenticated-user support.
+- Bangla, Banglish, and English communication.
+- Package recommendations using platform data.
+- Menu and pricing assistance.
+- Booking and payment-related answers.
+- Streaming AI responses.
 
 ### 💳 Payment System
-- SSLCommerz payment integration.
-- Server-side payment calculation.
-- Payment available after event completion.
-- Secure transaction verification.
+
+- SSLCommerz payment gateway integration.
+- Server-side booking price calculation.
+- Payment availability after event completion.
+- Server-side transaction verification.
 - Duplicate payment protection.
 - Payment status tracking.
 - Customer payment history.
@@ -82,13 +90,13 @@ CaterPro provides three separate dashboard experiences:
 2. Customer selects a package and submits booking details.
 3. Manager receives the booking request.
 4. Manager accepts or rejects the request.
-5. Accepted bookings move to Confirmed.
-6. Manager updates the event progress:
+5. Accepted bookings move to **Confirmed**.
+6. Manager updates event progress:
    - Preparation
    - In Progress
    - Completed
-7. Customer can complete payment after the booking is marked Completed.
-8. The backend verifies the transaction and updates the payment status.
+7. Customer can pay after the booking is marked Completed.
+8. Backend verifies the transaction and updates payment status.
 
 ## 🧮 Booking Price Calculation
 
@@ -96,9 +104,9 @@ CaterPro calculates booking prices on the server using the package price per per
 
 **Formula:**
 
-`Total Price = Package Price Per Person × Number of Guests`
+`Total Price = Price Per Person × Number of Guests`
 
-Example:
+**Example:**
 
 - Price per person: ৳500
 - Number of guests: 100
@@ -109,6 +117,7 @@ The backend calculates the final amount to prevent unauthorized price manipulati
 ## 🛠️ Technology Stack
 
 ### Frontend
+
 - Next.js
 - React
 - TypeScript
@@ -116,6 +125,7 @@ The backend calculates the final amount to prevent unauthorized price manipulati
 - Better Auth Client
 
 ### Backend
+
 - Node.js
 - Express.js
 - MongoDB
@@ -124,29 +134,41 @@ The backend calculates the final amount to prevent unauthorized price manipulati
 - MongoDB Aggregation
 
 ### Third-Party Integrations
-- Google Authentication
-- SSLCommerz Payment Gateway
-- ImgBB Image Hosting
+
+- Google OAuth
+- SSLCommerz
+- ImgBB
 - Google Gemini AI
 
 ## 📂 Project Structure
 
+The frontend and backend are maintained in separate repositories.
+
+**Frontend Repository**
+
 ```text
-CaterPro/
-│
-├── catering-pro/                 # Frontend Application
-│   ├── app/
-│   ├── components/
-│   ├── lib/
-│   ├── public/
-│   ├── package.json
-│   └── README.md
-│
-└── catering-pro-server/          # Backend Application
-    ├── scripts/
-    ├── index.js
-    ├── package.json
-    └── .env.example
+cater-pro/
+├── app/
+├── components/
+├── lib/
+├── public/
+├── tests/
+├── package.json
+└── README.md
+```
+
+**Backend Repository**
+
+```text
+cater-pro-server/
+├── scripts/
+├── tests/
+├── index.js
+├── auth-security.js
+├── deployment-config.js
+├── package.json
+├── .env.example
+└── README.md
 ```
 
 ## ⚙️ Installation and Setup
@@ -163,8 +185,8 @@ Make sure you have installed:
 ### 1. Clone the Frontend Repository
 
 ```bash
-git clone YOUR_CLIENT_REPOSITORY_URL
-cd catering-pro
+git clone https://github.com/sami-1368/cater-pro.git
+cd cater-pro
 npm install
 ```
 
@@ -173,45 +195,54 @@ npm install
 Open another terminal:
 
 ```bash
-git clone YOUR_SERVER_REPOSITORY_URL
-cd catering-pro-server
+git clone https://github.com/sami-1368/cater-pro-server.git
+cd cater-pro-server
 npm install
 ```
 
 ### 3. Configure Environment Variables
 
-Create the frontend environment file using `.env.example`:
+**Frontend**
 
-```text
-.env.local
+Create `.env.local` using the frontend environment example, if provided.
+
+For local development, configure the appropriate values, including:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000
+BETTER_AUTH_URL=http://localhost:3000
 ```
 
-Create the backend environment file using `.env.example`:
+**Backend**
 
-```text
-.env
-```
+Create `.env` using `.env.example`.
 
-Configure your required environment variables, including:
+Configure the required environment variables for:
 
-- MongoDB connection URI
-- Better Auth secret and URL
-- Google OAuth credentials
+- MongoDB connection
+- Better Auth
 - Frontend and backend URLs
 - CORS origins
-- SSLCommerz credentials
-- ImgBB API key
-- Gemini API key and model
+- Google OAuth
+- SSLCommerz
+- ImgBB
+- Google Gemini AI
 
-**Important:** Never upload `.env` or expose API keys, database credentials, or payment gateway secrets on GitHub.
+Use the actual variable names documented in the respective repository's `.env.example`.
 
-### 4. Start the Backend Server
+**Security Notice:** Never upload `.env`, `.env.local`, API keys, database credentials, OAuth secrets, or payment gateway credentials to GitHub.
+
+### 4. Start the Backend
+
+Use the development command configured in the backend `package.json`.
 
 ```bash
 npm run dev
 ```
 
-### 5. Start the Frontend Application
+### 5. Start the Frontend
+
+Open another terminal inside the frontend project:
 
 ```bash
 npm run dev
@@ -223,28 +254,46 @@ Open your browser:
 http://localhost:3000
 ```
 
+## 🚀 Deployment
+
+CaterPro is deployed using Vercel.
+
+| Application | Production URL |
+|---|---|
+| Frontend | https://cater-pro-indol.vercel.app |
+| Backend | https://cater-pro-server-ten.vercel.app |
+
+Production environment variables must be configured in the respective Vercel project settings.
+
+Never expose private environment variables in frontend code or public repositories.
+
 ## 🔐 Security and Authorization
 
-CaterPro uses role-based access control to protect platform resources.
+CaterPro uses authentication and role-based authorization to protect platform resources.
 
-- Secure user authentication.
+- Better Auth authentication.
+- JWT signature and claims verification.
 - Protected API endpoints.
 - Admin, Manager, and Customer role permissions.
 - Server-side authorization checks.
 - Booking and package ownership validation.
 - Server-side booking price calculation.
 - Payment gateway response verification.
+- Duplicate payment protection.
 - Environment-based secret management.
 
 ## 📊 Assignment Challenges
 
 ### Challenge 1: Advanced Search System
+
 Package search, filtering, sorting, and pagination.
 
 ### Challenge 2: JWT Authentication and RBAC
+
 Better Auth JWT integration, server-side token verification, and role-based authorization.
 
 ### Challenge 3: MongoDB Aggregation
+
 Database aggregation for platform analytics, booking statistics, and revenue reporting.
 
 ## 📱 Responsive Design
@@ -254,6 +303,24 @@ CaterPro provides a responsive interface designed for:
 - Desktop devices
 - Tablets
 - Mobile devices
+
+## 🧪 Testing
+
+Run the available project tests from the respective repository.
+
+**Frontend:**
+
+```bash
+npm test
+```
+
+**Backend:**
+
+```bash
+npm test
+```
+
+Additional checks can be run using the scripts configured in each repository's `package.json`.
 
 ## 👨‍💻 Developer
 
@@ -266,15 +333,18 @@ CaterPro provides a responsive interface designed for:
 
 ## 📌 Project Information
 
-- **Project Name:** CaterPro
-- **Project Type:** Catering Service Management Platform
-- **Architecture:** Full-Stack Web Application
-- **Frontend:** Next.js
-- **Backend:** Express.js
-- **Database:** MongoDB
-- **Authentication:** Better Auth
-- **Payment Gateway:** SSLCommerz
-- **AI Integration:** Google Gemini
+| Property | Details |
+|---|---|
+| Project Name | CaterPro |
+| Project Type | Catering Service Management Platform |
+| Architecture | Full-Stack Web Application |
+| Frontend | Next.js |
+| Backend | Express.js |
+| Database | MongoDB |
+| Authentication | Better Auth |
+| Payment Gateway | SSLCommerz |
+| AI Integration | Google Gemini |
+| Deployment | Vercel |
 
 ## 📄 License
 
@@ -285,6 +355,3 @@ This project was developed for educational and portfolio purposes.
 <p align="center">
   <strong>🍽️ CaterPro – Making Every Event Special.</strong>
 </p>
-
-
-
